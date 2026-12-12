@@ -8,6 +8,16 @@ pre-1.0 minor bumps can still change behaviour.
 Installers for each version are on the
 [releases page](https://github.com/leodudedev/cerberus-term/releases).
 
+## [0.23.1] — 2026-12-12
+
+### Fixed
+
+- **Links in a terminal open straight in your browser.** Clicking a link
+  printed by Claude Code (or any tool that emits terminal hyperlinks) used to
+  pop up a "this link could potentially be dangerous" dialog before going
+  anywhere. Now a click opens it in your default browser, no prompt. Only web
+  links (`http`/`https`) are opened; anything else is ignored, as before.
+
 ## [0.23.0] — 2026-10-24
 
 ### Changed
