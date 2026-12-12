@@ -79,6 +79,15 @@ export function terminalOptions(): ITerminalOptions {
     // every search throws and the bar reports "no matches" for text that is
     // plainly on screen.
     allowProposedApi: true,
+    // OSC 8 hyperlinks (what Claude Code and friends emit). Without a handler
+    // xterm falls back to a window.confirm "this link could potentially be
+    // dangerous" prompt. window.open lands in main's setWindowOpenHandler,
+    // which hands http(s) to the OS browser and denies everything else.
+    linkHandler: {
+      activate: (_event, uri) => {
+        if (/^https?:\/\//.test(uri)) window.open(uri, '_blank', 'noopener');
+      }
+    },
     theme: xtermTheme(currentTheme())
   };
 }

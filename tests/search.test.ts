@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { beforeAll, describe, expect, it } from 'vitest';
+import { beforeAll, describe, expect, it, vi } from 'vitest';
 import {
   Terminal,
   type ITerminalInitOnlyOptions,
@@ -123,5 +123,30 @@ describe('searchDecorations', () => {
         expect(value).toMatch(/^#[0-9a-f]{6}$/);
       }
     }
+  });
+});
+
+describe('linkHandler', () => {
+  // Without one, xterm answers an OSC 8 click with a window.confirm prompt.
+  const activate = (uri: string): void =>
+    terminalOptions().linkHandler!.activate(new MouseEvent('click'), uri, {
+      start: { x: 1, y: 1 },
+      end: { x: 1, y: 1 }
+    });
+
+  it('opens http(s) links through window.open, no prompt', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    const confirm = vi.spyOn(window, 'confirm');
+    activate('http://localhost:3000/guida/piani');
+    expect(open).toHaveBeenCalledWith('http://localhost:3000/guida/piani', '_blank', 'noopener');
+    expect(confirm).not.toHaveBeenCalled();
+    open.mockRestore();
+  });
+
+  it('ignores anything that is not http(s)', () => {
+    const open = vi.spyOn(window, 'open').mockReturnValue(null);
+    activate('file:///etc/passwd');
+    expect(open).not.toHaveBeenCalled();
+    open.mockRestore();
   });
 });
