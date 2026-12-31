@@ -1601,6 +1601,11 @@ select.settings-input {
 .pane-body > .xterm {
   padding: 8px 0 8px 12px;
 }
+/* xterm.css paints this one black, padding included. The terminal's own colour is
+   on the element above it, and .pane has the same one for each state. */
+.pane-body > .xterm .xterm-viewport {
+  background: none;
+}
 
 /* xterm's scrollbar is a div it draws itself, so the rules above never reach it.
    Its colours come from the terminal theme (themes.ts); the geometry has to be
