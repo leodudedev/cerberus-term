@@ -1,7 +1,7 @@
 import { ipcMain, type BrowserWindow } from 'electron';
 import { spawn as ptySpawn, type IPty } from 'node-pty';
 import { randomUUID } from 'node:crypto';
-import { readlinkSync, existsSync } from 'node:fs';
+import { readlinkSync, realpathSync, existsSync } from 'node:fs';
 import { readFile } from 'node:fs/promises';
 import { homedir } from 'node:os';
 import { execFile, execFileSync } from 'node:child_process';
@@ -29,6 +29,10 @@ interface PaneProc {
   // Undefined until the first prompt draws, or forever on a non-PowerShell
   // Windows shell.
   winCwd?: string;
+  // Set when the requested cwd was missing at spawn (a disk not mounted yet
+  // after a reboot): the folder we fell back to, symlinks resolved as lsof and
+  // /proc report it. Cleared once the shell is seen anywhere else.
+  fallbackCwd?: string;
 }
 const ptys = new Map<string, PaneProc>();
 
@@ -111,10 +115,10 @@ function cleanEnv(extra?: Record<string, string>): Record<string, string> {
   return { ...out, ...(extra ?? {}) };
 }
 
-// Best-effort live cwd of a pty's shell process. Falls back to the spawn cwd
-// on any failure, and on Windows also until the first OSC 7 report arrives
-// (see WIN_SHELL_INTEGRATION) or when the shell isn't PowerShell/pwsh at all.
-function liveCwd(entry: PaneProc): string {
+// Live cwd of a pty's shell process, undefined when it can't be read. Windows
+// answers with the spawn cwd until the first OSC 7 report arrives (see
+// WIN_SHELL_INTEGRATION), or always when the shell isn't PowerShell/pwsh.
+function readCwd(entry: PaneProc): string | undefined {
   try {
     if (process.platform === 'linux') {
       return readlinkSync(`/proc/${entry.proc.pid}/cwd`);
@@ -126,26 +130,27 @@ function liveCwd(entry: PaneProc): string {
       const line = out.split('\n').find((l) => l.startsWith('n'));
       if (line) return line.slice(1);
     }
-    if (process.platform === 'win32' && entry.winCwd) return entry.winCwd;
+    if (process.platform === 'win32') return entry.winCwd ?? entry.spawnCwd;
   } catch {
     /* fall through */
   }
-  return entry.spawnCwd;
+  return undefined;
 }
 
 export function getPaneCwd(paneId: string): string {
   const entry = ptys.get(paneId);
   if (!entry) return process.env['HOME'] ?? process.cwd();
-  return liveCwd(entry);
+  return readCwd(entry) ?? entry.spawnCwd;
 }
 
-// Live cwds for a whole set of panes at once. On macOS liveCwd() forks an lsof
+// Live cwds for a whole set of panes at once. On macOS readCwd() forks an lsof
 // and execFileSync blocks the main process, so the periodic snapshot asking
 // pane by pane meant one blocking fork per pane every few seconds. One lsof
 // covering every pid costs the same as one pane's.
 //
-// Panes lsof didn't report are left out: the spawn cwd (often home) would
-// overwrite the last known one in the session-restore snapshot.
+// Panes that can't be read are left out: the spawn cwd (often home) would
+// overwrite the last known one in the session-restore snapshot. So are panes
+// still sitting in home because their saved folder was missing at spawn.
 export function getPaneCwds(paneIds: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   const entries: [string, PaneProc][] = [];
@@ -153,40 +158,42 @@ export function getPaneCwds(paneIds: string[]): Record<string, string> {
     const entry = ptys.get(id);
     if (entry) entries.push([id, entry]);
   }
-  // Elsewhere a lookup is a readlink (Linux) or a field read (Windows): no
-  // process to spawn, nothing to batch.
-  if (process.platform !== 'darwin') {
-    for (const [id] of entries) out[id] = getPaneCwd(id);
-    return out;
-  }
-  const byPid = new Map<number, string>();
-  for (const [id, entry] of entries) byPid.set(entry.proc.pid, id);
-  if (byPid.size > 0) {
-    try {
-      const text = execFileSync(
-        'lsof',
-        ['-a', '-p', [...byPid.keys()].join(','), '-d', 'cwd', '-Fpn'],
-        { encoding: 'utf8' }
-      );
-      for (const [pid, cwd] of parseLsofCwds(text)) {
-        const id = byPid.get(pid);
-        if (id !== undefined) out[id] = cwd;
-      }
-    } catch (err) {
-      // lsof exits 1 when any pid is gone, but still prints the others.
-      const partial = (err as { stdout?: string }).stdout ?? '';
-      for (const [pid, cwd] of parseLsofCwds(partial)) {
-        const id = byPid.get(pid);
-        if (id !== undefined) out[id] = cwd;
-      }
+  const lsofCwds =
+    process.platform === 'darwin'
+      ? readLsofCwds(entries.map(([, entry]) => entry.proc.pid))
+      : null;
+  for (const [id, entry] of entries) {
+    // Elsewhere a lookup is a readlink (Linux) or a field read (Windows): no
+    // process to spawn, nothing to batch.
+    const cwd = lsofCwds ? lsofCwds.get(entry.proc.pid) : readCwd(entry);
+    if (cwd === undefined) continue;
+    if (entry.fallbackCwd !== undefined) {
+      if (cwd === entry.fallbackCwd) continue;
+      // The user moved: from here on even home is a deliberate choice.
+      delete entry.fallbackCwd;
     }
+    out[id] = cwd;
   }
   return out;
 }
 
+function readLsofCwds(pids: number[]): Map<number, string> {
+  if (pids.length === 0) return new Map();
+  try {
+    return parseLsofCwds(
+      execFileSync('lsof', ['-a', '-p', pids.join(','), '-d', 'cwd', '-Fpn'], {
+        encoding: 'utf8'
+      })
+    );
+  } catch (err) {
+    // lsof exits 1 when any pid is gone, but still prints the others.
+    return parseLsofCwds((err as { stdout?: string | null }).stdout ?? '');
+  }
+}
+
 // Live cwds of every pane, for the follower-path check: a project outside home
 // is legitimate only while a pane is actually sitting in it. Uses the spawn cwd
-// rather than liveCwd() — this runs on a request path and liveCwd shells out to
+// rather than readCwd() — this runs on a request path and readCwd shells out to
 // lsof per pane on macOS.
 export function paneSpawnCwds(): string[] {
   return [...ptys.values()].map((e) => e.spawnCwd);
@@ -312,6 +319,7 @@ export function registerBridge(getWindow: () => BrowserWindow | null): void {
       })
     });
     const entry: PaneProc = { proc, spawnCwd, buf: '', attached: true };
+    if (opts.cwd && spawnCwd !== opts.cwd) entry.fallbackCwd = realpathSync(spawnCwd);
     ptys.set(paneId, entry);
 
     proc.onData((data) => {
