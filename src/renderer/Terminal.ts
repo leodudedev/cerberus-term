@@ -113,13 +113,32 @@ export function createTerminalPane(el: HTMLElement, init: PaneInit = {}): Termin
   // a synchronous throw on load, and an async WebGL context loss at runtime —
   // dispose on the latter so xterm transparently falls back to the DOM renderer
   // instead of freezing on a dead GL context.
-  try {
-    const webgl = new WebglAddon();
-    webgl.onContextLoss(() => webgl.dispose());
-    term.loadAddon(webgl);
-  } catch {
-    /* GPU unavailable — fall back to default DOM renderer */
-  }
+  //
+  // Only panes on screen hold a GL context: Chromium keeps about 16 alive and
+  // drops the oldest beyond that, which blanks the pane for a few seconds.
+  // Driven by the ResizeObserver below, which also fires when a tab is hidden.
+  let webgl: WebglAddon | null = null;
+  const syncRenderer = (): void => {
+    if (isVisible() === (webgl !== null)) return;
+    if (webgl) {
+      // Disposing alone leaves the context alive until GC: release it now.
+      const canvases = [...el.querySelectorAll('canvas')];
+      webgl.dispose();
+      webgl = null;
+      for (const canvas of canvases) {
+        canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+      }
+      return;
+    }
+    try {
+      const addon = new WebglAddon();
+      addon.onContextLoss(() => addon.dispose());
+      term.loadAddon(addon);
+      webgl = addon;
+    } catch {
+      /* GPU unavailable — fall back to default DOM renderer */
+    }
+  };
 
   const onTheme = (e: Event): void => {
     term.options.theme = xtermTheme((e as CustomEvent<Theme>).detail);
@@ -167,7 +186,10 @@ export function createTerminalPane(el: HTMLElement, init: PaneInit = {}): Termin
     fit.fit();
     if (paneId) window.cerberus.resize(paneId, term.cols, term.rows);
   };
-  const ro = new ResizeObserver(fitNow);
+  const ro = new ResizeObserver(() => {
+    syncRenderer();
+    fitNow();
+  });
   ro.observe(el);
 
   // Swallow our Cmd combos so they never reach the shell.
