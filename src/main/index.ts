@@ -26,6 +26,7 @@ import { registerMuteIpc } from './mute-ipc.js';
 import { registerDocsIpc } from './docs-ipc.js';
 import { guardNavigation } from './navigation-guard.js';
 import { initAttention, clearAttention } from './attention.js';
+import { initUpdater, checkForUpdates } from './updater.js';
 import { startCerberus } from './cerberus/index.js';
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
@@ -63,6 +64,10 @@ function buildMenu(): void {
   const openSettings = (): void => mainWindow?.webContents.send('cerberus:open-settings');
   const toggleTheme = (): void => mainWindow?.webContents.send('cerberus:toggle-theme');
   const openShortcuts = (): void => mainWindow?.webContents.send('cerberus:open-shortcuts');
+  const updates: MenuItemConstructorOptions = {
+    label: 'Check for Updates…',
+    click: () => void checkForUpdates(true)
+  };
   const tab = (action: string): void => mainWindow?.webContents.send('cerberus:tab', action);
   // Clipboard can't go through role:'copy'/'paste': with the WebGL renderer a
   // terminal selection is drawn by xterm, not a DOM selection, so Chromium's
@@ -83,6 +88,7 @@ function buildMenu(): void {
             label: app.name,
             submenu: [
               { role: 'about' },
+              updates,
               { type: 'separator' },
               { label: 'Settings…', accelerator: 'Cmd+,', click: openSettings },
               { type: 'separator' },
@@ -172,6 +178,7 @@ function buildMenu(): void {
               { label: 'Settings…', accelerator: 'Ctrl+,', click: openSettings },
               { type: 'separator' },
               { role: 'about' },
+              updates,
               { role: 'quit' } // Ctrl+Q, the expected quit on Windows/Linux
             ]
           } as MenuItemConstructorOptions
@@ -328,6 +335,8 @@ app.whenReady().then(() => {
   } catch (e) {
     console.error('[cerberus] failed to start:', (e as Error).message);
   }
+
+  initUpdater(() => mainWindow);
 
   app.on('activate', () => {
     if (BrowserWindow.getAllWindows().length === 0) createWindow();

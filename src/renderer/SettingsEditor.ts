@@ -97,6 +97,11 @@ export async function openSettingsEditor(): Promise<void> {
   docsRemoteImages.className = 'settings-checkbox';
   docsRemoteImages.checked = s.docs?.remoteImages !== false;
 
+  const checkUpdates = document.createElement('input');
+  checkUpdates.type = 'checkbox';
+  checkUpdates.className = 'settings-checkbox';
+  checkUpdates.checked = s.checkUpdates !== false;
+
   // One row per agent, each naming the file it writes to and its real state.
   // These live outside the app, in other tools' config — nobody should have to
   // guess which ones we touched, and the list grows as agents are added.
@@ -188,6 +193,7 @@ export async function openSettingsEditor(): Promise<void> {
     row('Docs folders (csv)', docGlobs),
     row('Open docs full window', docsFullscreen),
     row('Load doc images from the web', docsRemoteImages),
+    row('Check for updates automatically', checkUpdates),
     hooksTitle,
     hooksBlock,
     hint,
@@ -239,6 +245,7 @@ export async function openSettingsEditor(): Promise<void> {
         fullscreen: docsFullscreen.checked,
         remoteImages: docsRemoteImages.checked
       },
+      checkUpdates: checkUpdates.checked,
       // Disabled rows keep reporting .checked, so an agent that's currently
       // uninstalled carries its stored answer through untouched.
       hookTargets: hookRows.filter((r) => r.input.checked).map((r) => r.id) as Settings['hookTargets']

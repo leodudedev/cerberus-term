@@ -162,6 +162,21 @@ it says what has actually been exercised rather than what ought to work.
 3. In any pane run `claude`. When the session needs you, you get a Telegram push
    with 🟢 🟡 🔴 risk and Approve / Deny / prompt buttons that land in that pane.
 
+### Updates
+
+Cerberus asks GitHub for the latest release shortly after launch and once a week
+while it stays open, and tells you when there is a newer one. The request goes to
+`api.github.com` and carries nothing about you or your machine; turn it off with
+**Check for updates automatically** in Settings. **Check for Updates…** in the
+menu does it on demand either way.
+
+On an Apple Silicon Mac with the app in `/Applications`, **Update** does the rest:
+it downloads the release and checks its SHA-256 with your sessions still running,
+then asks before restarting. The restart stops whatever runs in your panes; tabs
+and folders come back. If the install fails the previous version is put back and
+reopened, and the next launch says where the log is. Everywhere else the prompt
+opens the download page.
+
 ### What the app writes outside itself
 
 Two places, and nothing else:

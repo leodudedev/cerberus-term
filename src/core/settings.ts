@@ -54,12 +54,17 @@ export interface Settings {
   // default: undefined is what tells a fresh install apart from an upgrade.
   agentHooks?: boolean;
   docs?: DocsSettings;
+  // Whether to ask GitHub for a newer release on launch and once a week. The
+  // menu item works either way. When it last asked, and which version was
+  // skipped, are not settings: see main/updater.ts.
+  checkUpdates?: boolean;
 }
 
 export const DEFAULT_SETTINGS: Settings = {
   telegram: {},
   skipCloseConfirm: false,
-  strayProcesses: 'ask'
+  strayProcesses: 'ask',
+  checkUpdates: true
   // No `docs` default: an absent key is what makes DEFAULT_DOC_GLOBS apply, and
   // a default object here would round-trip into every settings file.
 };
@@ -98,7 +103,8 @@ export function mergeSettings(parsed: Partial<Settings> | null | undefined): Set
           fullscreen: p.docs.fullscreen === true,
           remoteImages: p.docs.remoteImages !== false
         }
-      : undefined
+      : undefined,
+    checkUpdates: p.checkUpdates !== false
   };
 }
 

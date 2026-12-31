@@ -31,7 +31,8 @@ describe('mergeSettings', () => {
       defaultShell: '/bin/zsh',
       skipCloseConfirm: true,
       strayProcesses: 'leave',
-      hookTargets: ['claude']
+      hookTargets: ['claude'],
+      checkUpdates: false
     };
     expect(mergeSettings(saved)).toEqual(saved);
     // …and again, as it would be on the next app start.
