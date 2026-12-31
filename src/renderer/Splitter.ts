@@ -33,6 +33,9 @@ export function makeSplitter(
     e.preventDefault();
     e.stopPropagation();
     dragging = true;
+    // The pointer outruns the bar at the minimum size: hover alone would drop
+    // the highlight mid-drag.
+    el.classList.add('dragging');
     el.setPointerCapture(e.pointerId);
     document.body.style.userSelect = 'none';
   });
@@ -46,6 +49,7 @@ export function makeSplitter(
   const end = (e: PointerEvent): void => {
     if (!dragging) return;
     dragging = false;
+    el.classList.remove('dragging');
     el.releasePointerCapture(e.pointerId);
     document.body.style.userSelect = '';
     onCommit(ratioFromEvent(e));
