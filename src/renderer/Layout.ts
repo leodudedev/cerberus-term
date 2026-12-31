@@ -13,7 +13,7 @@ interface LeafEntry {
   pane: TerminalPane;
   setFavoriteActive: (active: boolean) => void;
   setTitle: (title: string) => void;
-  setZoomActive: (active: boolean) => void;
+  setZoomActive: (active: boolean, hiddenPanes: number) => void;
 }
 
 // One-shot overrides for a leaf about to be created (follower panes opened via
@@ -138,6 +138,8 @@ export class Layout {
     sizeChild(newRoot, 1);
     this.container.replaceChildren(newRoot);
     this.applyPaneStates();
+    // A split or a kill under a zoomed pane changes how many it hides.
+    this.syncZoom();
   }
 
   paneIdOf(leafId: string): Promise<string> | null {
@@ -312,7 +314,7 @@ export class Layout {
     for (const [id, entry] of this.leaves) {
       const on = id === this.zoomedLeafId;
       entry.el.classList.toggle('zoomed', on);
-      entry.setZoomActive(on);
+      entry.setZoomActive(on, this.leaves.size - 1);
     }
   }
 

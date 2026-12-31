@@ -41,8 +41,8 @@ function text(className: string, value: string): HTMLSpanElement {
 export interface PaneHeader {
   el: HTMLElement;
   setTitle: (title: string) => void;
-  /** Flip the zoom button between "zoom" and "restore". */
-  setZoomActive: (active: boolean) => void;
+  /** Press or release the zoom button, and say how many panes it covers. */
+  setZoomActive: (active: boolean, hiddenPanes: number) => void;
   setFavoriteActive: (active: boolean) => void;
 }
 
@@ -79,7 +79,14 @@ export function makePaneHeader(
     text('short', 'Waiting')
   );
 
+  const zoomNote = document.createElement('span');
+  zoomNote.className = 'pane-zoom-note';
+  zoomNote.hidden = true;
+  const zoomNoteText = document.createElement('span');
+  zoomNote.append(iconEl(ICONS.layers), zoomNoteText);
+
   const zoom = cmd(ICONS.expand, 'Zoom pane (Ctrl+B z)', 'zoom');
+  zoom.setAttribute('aria-pressed', 'false');
 
   const more = button(ICONS.more, 'More actions', () => {
     // The same box the container query measures, so the menu can't disagree with
@@ -112,7 +119,7 @@ export function makePaneHeader(
   );
 
   if (!follower) header.append(star);
-  header.append(title, attention, buttons);
+  header.append(title, attention, zoomNote, buttons);
 
   // Clicking header background (not a button) focuses the pane.
   header.addEventListener('pointerdown', (e) => {
@@ -130,9 +137,13 @@ export function makePaneHeader(
       nameButton(star, active ? 'Remove from favorites' : 'Add to favorites');
       star.classList.toggle('pane-btn-star-active', active);
     },
-    setZoomActive: (active) => {
+    setZoomActive: (active, hiddenPanes) => {
       zoom.innerHTML = active ? ICONS.collapse : ICONS.expand;
       nameButton(zoom, active ? 'Restore pane (Ctrl+B z)' : 'Zoom pane (Ctrl+B z)');
+      zoom.classList.toggle('on', active);
+      zoom.setAttribute('aria-pressed', String(active));
+      zoomNote.hidden = !active || hiddenPanes === 0;
+      zoomNoteText.textContent = `${hiddenPanes} ${hiddenPanes === 1 ? 'pane' : 'panes'} hidden`;
     }
   };
 }
