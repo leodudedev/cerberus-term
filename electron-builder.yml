@@ -10,6 +10,8 @@ directories:
 files:
   - out/**/*
   - package.json
+  # The font's licence has to travel with it, and the build only emits the woff2.
+  - src/renderer/fonts/*-OFL.txt
   - '!**/*.map'
 
 # A native .node can't be loaded from inside the asar archive.
