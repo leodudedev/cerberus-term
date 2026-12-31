@@ -118,25 +118,31 @@ export function createTerminalPane(el: HTMLElement, init: PaneInit = {}): Termin
   // drops the oldest beyond that, which blanks the pane for a few seconds.
   // Driven by the ResizeObserver below, which also fires when a tab is hidden.
   let webgl: WebglAddon | null = null;
+  // No GPU: don't try again on every resize, each attempt leaks an addon.
+  let webglFailed = false;
+  const releaseWebgl = (): void => {
+    if (!webgl) return;
+    // Disposing alone leaves the context alive until GC: release it now.
+    const canvases = [...el.querySelectorAll('canvas')];
+    webgl.dispose();
+    webgl = null;
+    for (const canvas of canvases) {
+      canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
+    }
+  };
   const syncRenderer = (): void => {
-    if (isVisible() === (webgl !== null)) return;
-    if (webgl) {
-      // Disposing alone leaves the context alive until GC: release it now.
-      const canvases = [...el.querySelectorAll('canvas')];
-      webgl.dispose();
-      webgl = null;
-      for (const canvas of canvases) {
-        canvas.getContext('webgl2')?.getExtension('WEBGL_lose_context')?.loseContext();
-      }
+    if (!isVisible()) {
+      releaseWebgl();
       return;
     }
+    if (webgl || webglFailed) return;
     try {
       const addon = new WebglAddon();
       addon.onContextLoss(() => addon.dispose());
       term.loadAddon(addon);
       webgl = addon;
     } catch {
-      /* GPU unavailable — fall back to default DOM renderer */
+      webglFailed = true; // GPU unavailable — stay on the default DOM renderer
     }
   };
 
@@ -361,6 +367,7 @@ export function createTerminalPane(el: HTMLElement, init: PaneInit = {}): Termin
       window.removeEventListener('theme-change', onTheme);
       unsub.forEach((u) => u());
       if (paneId) window.cerberus.kill(paneId);
+      releaseWebgl();
       term.dispose();
     }
   };
