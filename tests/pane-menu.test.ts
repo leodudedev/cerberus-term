@@ -1,36 +1,25 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
-import { moreMenuGroups, NARROW_HEADER_PX } from '../src/renderer/pane-menu.js';
-
-const wide = NARROW_HEADER_PX + 1;
-const narrow = NARROW_HEADER_PX;
+import { moreMenuGroups } from '../src/renderer/pane-menu.js';
 
 describe('moreMenuGroups', () => {
-  it('offers only what has no button of its own when the header is wide', () => {
-    expect(moreMenuGroups({ headerWidth: wide, follower: false })).toEqual([
-      ['open-favorites', 'config']
-    ]);
-  });
-
-  it('takes over documents and splits when the header is narrow', () => {
-    expect(moreMenuGroups({ headerWidth: narrow, follower: false })).toEqual([
+  it('takes over everything a narrow header has no room for', () => {
+    expect(moreMenuGroups({ follower: false })).toEqual([
       ['split-right', 'split-down'],
       ['open-docs', 'open-favorites', 'config']
     ]);
   });
 
   it('never offers favorites or documents on a follower pane', () => {
-    expect(moreMenuGroups({ headerWidth: wide, follower: true })).toEqual([['config']]);
-    expect(moreMenuGroups({ headerWidth: narrow, follower: true })).toEqual([
-      ['split-right', 'split-down'],
-      ['config']
-    ]);
+    expect(moreMenuGroups({ follower: true })).toEqual([['split-right', 'split-down'], ['config']]);
   });
 
-  // The header hides the buttons in CSS and the menu adds them in here.
-  it('switches at the same width as the stylesheet', () => {
+  // The header hides its buttons and the "..." in CSS: one width for both.
+  it('swaps buttons and menu at the same width', () => {
     const css = readFileSync(new URL('../src/renderer/styles.css', import.meta.url), 'utf8');
-    const rule = /@container pane-header \(max-width: (\d+)px\) \{\s*\.pane-wide/.exec(css);
-    expect(Number(rule?.[1])).toBe(NARROW_HEADER_PX);
+    const wide = /\(max-width: (\d+)px\) \{\s*\.pane-wide/.exec(css);
+    const narrow = /\(width > (\d+)px\) \{\s*\.pane-narrow/.exec(css);
+    expect(wide?.[1]).toBeDefined();
+    expect(narrow?.[1]).toBe(wide?.[1]);
   });
 });

@@ -24,8 +24,8 @@ function separator(): HTMLElement {
   return s;
 }
 
-// Hidden by the container query when the header is narrow; the "..." menu offers
-// the same commands there (pane-menu.ts).
+// Hidden by the container query when the header is narrow; the "..." menu, which
+// only shows there, offers the same commands (pane-menu.ts).
 function wide<T extends HTMLElement>(el: T): T {
   el.classList.add('pane-wide');
   return el;
@@ -89,15 +89,9 @@ export function makePaneHeader(
   zoom.setAttribute('aria-pressed', 'false');
 
   const more = button(ICONS.more, 'More actions', () => {
-    // The same box the container query measures, so the menu can't disagree with
-    // what the header is showing.
-    const cs = getComputedStyle(header);
-    const headerWidth =
-      header.getBoundingClientRect().width -
-      parseFloat(cs.paddingLeft) -
-      parseFloat(cs.paddingRight);
-    openPaneMoreMenu(more, { leafId, headerWidth, follower });
+    openPaneMoreMenu(more, { leafId, follower });
   });
+  more.classList.add('pane-narrow');
   more.setAttribute('aria-haspopup', 'menu');
   more.setAttribute('aria-expanded', 'false');
 
@@ -113,6 +107,8 @@ export function makePaneHeader(
     wide(cmd(ICONS.splitDown, 'Split down', 'split-down')),
     zoom,
     wide(separator()),
+    ...(follower ? [] : [wide(cmd(ICONS.favorites, 'Switch to favorite…', 'open-favorites'))]),
+    wide(cmd(ICONS.config, 'Project config', 'config')),
     more,
     separator(),
     cmd(ICONS.close, 'Close pane', 'kill')

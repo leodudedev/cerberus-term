@@ -288,10 +288,10 @@ permission prompt, and the Telegram push.
 | Jump to tab 1–9 | click the tab | `Cmd+1` … `Cmd+9` |
 | Reorder tabs | drag the tab | — |
 | Star this pane's cwd | the star in the pane header, or right-click the pane | — |
-| Jump to a favorite | `…` in the pane header, or right-click the pane | — |
+| Jump to a favorite | the list button in the pane header (in `…` on a narrow pane), or right-click the pane | — |
 | Read the project's markdown | the document button in the pane header (in `…` on a narrow pane) | ↑ ↓ and Enter in the list, Esc to close |
 | Clear a pane's buffer | right-click the pane | — |
-| Edit `.cerberus.json` | `…` in the pane header, then Project Config | — |
+| Edit `.cerberus.json` | the config button in the pane header (in `…` on a narrow pane) | — |
 | Mute every Telegram push | ✈ at the right of the tab bar | — |
 | Copy / paste | — | `Cmd+C` / `Cmd+V` (`Ctrl+Shift+C` / `Ctrl+Shift+V`) |
 | Find in pane | menu → Edit → Find… | `Cmd+F` (`Ctrl+Shift+F`) |

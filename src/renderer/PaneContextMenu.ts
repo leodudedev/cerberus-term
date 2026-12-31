@@ -179,7 +179,6 @@ export function openPaneContextMenu(x: number, y: number, opts: PaneContextMenuO
 
 export interface PaneMoreMenuOptions {
   leafId: string;
-  headerWidth: number;
   follower: boolean;
 }
 

@@ -652,7 +652,7 @@ body {
 /* Narrow panes: the label shortens, then buttons move into the "more" menu.
    Queried on the header and not on .pane, which also hosts the document viewer:
    containment there would change what its position:absolute resolves against.
-   pane-menu.ts has the same 420px and decides what the menu takes over. */
+   The two 420px rules have to match, or a command is in both places or neither. */
 @container pane-header (max-width: 540px) {
   .pane-attention .long {
     display: none;
@@ -663,6 +663,11 @@ body {
 }
 @container pane-header (max-width: 420px) {
   .pane-wide {
+    display: none;
+  }
+}
+@container pane-header (width > 420px) {
+  .pane-narrow {
     display: none;
   }
 }
