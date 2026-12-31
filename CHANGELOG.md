@@ -8,6 +8,17 @@ pre-1.0 minor bumps can still change behaviour.
 Installers for each version are on the
 [releases page](https://github.com/leodudedev/cerberus-term/releases).
 
+## [0.26.1] — 2026-12-31
+
+### Fixed
+
+- **Text no longer flickers while you resize a pane.** Dragging the border
+  between two panes, or the edge of the window, blanked their contents over and
+  over until you let go. Text now stays on screen and rewraps as you drag, so
+  you can see where the lines will break before releasing. Full-screen programs
+  like Claude Code or vim adjust when you pause rather than at every step, so
+  they can look out of place while the border is moving.
+
 ## [0.26.0] — 2026-12-31
 
 ### Changed
