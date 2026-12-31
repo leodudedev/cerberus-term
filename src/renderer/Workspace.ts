@@ -384,7 +384,7 @@ export class Workspace {
 
   private showActive(): void {
     for (const t of this.tabs) {
-      t.container.style.display = t.id === this.activeId ? 'block' : 'none';
+      t.container.hidden = t.id !== this.activeId;
     }
     const t = this.active();
     if (!t) return;

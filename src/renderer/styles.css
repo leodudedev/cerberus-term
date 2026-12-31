@@ -1,0 +1,1552 @@
+/* The whole chrome: theme tokens first, components after. The terminals take
+   their colours from themes.ts, which has to agree with --pane, --pane-active
+   and --pane-waiting here: the strip a terminal can't fill with whole cells is
+   painted by the pane, and any difference shows up as a frame around it. */
+
+/* ---- tokens ------------------------------------------------------------- */
+/* Default = dark; applyPref() stamps data-theme on <html>. */
+:root,
+[data-theme='dark'] {
+  color-scheme: dark;
+  /* surfaces */
+  --bg: #0a0d14;
+  --pane: #10141d;
+  --pane-active: #1b2231;
+  --pane-waiting: #292310;
+  --panel: #212b3e;
+  --input-bg: #121826;
+  --overlay: rgba(4, 6, 11, 0.68);
+  /* bars */
+  --header: #171d2a;
+  --header-focus: #2a3650;
+  --header-waiting: #443913;
+  --header-border: #05070b;
+  /* text */
+  --text: #c3cbda;
+  --text-strong: #edf2fb;
+  --muted: #9aa6bb;
+  --hint: #aab5c9;
+  --icon: #c9d2e2;
+  /* lines */
+  --border: #39455f;
+  --control-border: #73819e;
+  --splitter: #0a0d14;
+  /* accent and focus */
+  --accent: #7db2ff;
+  --accent-hover: #a3c9ff;
+  --accent-text: #0a1220;
+  --focus: #cfe1ff;
+  /* waiting for permission */
+  --waiting: #ffd23f;
+  --waiting-text: #1d1600;
+  /* buttons */
+  --btn: #33405a;
+  --btn-hover: #42516f;
+  --btn-active: #2a354b;
+  /* error and destructive */
+  --error: #ff9297;
+  --error-hover: #ffb0b4;
+  --error-text: #2b0608;
+  /* find */
+  --find: #57470f;
+  --find-active: #ffd23f;
+  --find-active-text: #1d1600;
+  /* scrollbar */
+  --scroll-thumb: #46536e;
+  --scroll-thumb-hover: #7788a8;
+  --shadow: 0 14px 40px rgba(0, 0, 0, 0.55);
+  /* code in documents */
+  --code-keyword: #cbabf5;
+  --code-string: #8ed6a5;
+  --code-number: #f0cf7a;
+  --code-title: #8bbcff;
+  --code-attr: #7fd0de;
+}
+[data-theme='light'] {
+  color-scheme: light;
+  --bg: #cbd3e0;
+  --pane: #eceff5;
+  --pane-active: #ffffff;
+  --pane-waiting: #fff8df;
+  --panel: #ffffff;
+  --input-bg: #ffffff;
+  --overlay: rgba(28, 38, 58, 0.42);
+  --header: #dde3ed;
+  --header-focus: #c5daff;
+  --header-waiting: #ffe28f;
+  --header-border: #bac4d4;
+  --text: #2b3547;
+  --text-strong: #0d1524;
+  --muted: #4b566a;
+  --hint: #4b566a;
+  --icon: #35415a;
+  --border: #cdd5e1;
+  --control-border: #76839a;
+  --splitter: #cbd3e0;
+  --accent: #1d5fcb;
+  --accent-hover: #164da8;
+  --accent-text: #ffffff;
+  --focus: #0b3a8f;
+  --waiting: #8f5c00;
+  --waiting-text: #ffffff;
+  --btn: #e1e6ef;
+  --btn-hover: #ced6e3;
+  --btn-active: #bdc7d8;
+  --error: #b3222e;
+  --error-hover: #8f1822;
+  --error-text: #ffffff;
+  --find: #ffe9a0;
+  --find-active: #ffc21f;
+  --find-active-text: #1d1600;
+  --scroll-thumb: #a9b4c6;
+  --scroll-thumb-hover: #75839b;
+  --shadow: 0 14px 40px rgba(28, 38, 58, 0.28);
+  --code-keyword: #7a35b0;
+  --code-string: #1d6b3c;
+  --code-number: #7d5300;
+  --code-title: #1d5fcb;
+  --code-attr: #0f6672;
+}
+:root,
+[data-theme] {
+  --font-ui: 'Geist', system-ui, sans-serif;
+  --font-mono: Menlo, Monaco, 'JetBrains Mono', Consolas, monospace;
+  --radius: 4px;
+  --radius-lg: 7px;
+}
+
+/* ---- base --------------------------------------------------------------- */
+html,
+body {
+  margin: 0;
+  height: 100%;
+  background: var(--bg);
+  overflow: hidden;
+}
+.workspace,
+.config-overlay,
+.context-menu,
+.md-viewer {
+  font: 500 13px/1.4 var(--font-ui);
+  color: var(--text);
+}
+.workspace *,
+.config-overlay *,
+.context-menu *,
+.md-viewer * {
+  box-sizing: border-box;
+}
+.icon {
+  width: 18px;
+  height: 18px;
+  flex: none;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.6;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+/* one focus ring for every control, keyboard only */
+:where(button, input, select, textarea, [tabindex]):focus-visible {
+  outline: 2px solid var(--focus);
+  outline-offset: 1px;
+}
+/* one icon button: pane header, tab bar, find bar, document toolbar */
+.pane-btn,
+.tabbar-btn,
+.tab-new,
+.search-nav,
+.search-toggle,
+.md-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 28px;
+  height: 26px;
+  padding: 0;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--icon);
+  font: 600 12px/1 var(--font-ui);
+  cursor: pointer;
+}
+.pane-btn:hover,
+.tabbar-btn:hover,
+.tab-new:hover,
+.search-nav:hover,
+.search-toggle:hover,
+.md-btn:hover {
+  background: color-mix(in srgb, var(--icon) 20%, transparent);
+  color: var(--text-strong);
+}
+.pane-btn:active,
+.tabbar-btn:active,
+.tab-new:active,
+.search-nav:active,
+.search-toggle:active,
+.md-btn:active {
+  background: color-mix(in srgb, var(--icon) 32%, transparent);
+}
+.pane-btn:disabled,
+.tabbar-btn:disabled,
+.search-nav:disabled,
+.md-btn:disabled {
+  opacity: 0.4;
+  background: transparent;
+  cursor: default;
+}
+/* a toggle that is on: filled, not only recoloured */
+.pane-btn.on,
+.search-toggle.active,
+.md-btn-on {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.pane-btn.on:hover,
+.search-toggle.active:hover,
+.md-btn-on:hover {
+  background: var(--accent-hover);
+  color: var(--accent-text);
+}
+
+.pane-btn.on:active,
+.search-toggle.active:active,
+.md-btn-on:active {
+  background: var(--accent);
+  color: var(--accent-text);
+  box-shadow: inset 0 0 0 2px var(--accent-text);
+}
+
+/* ---- tab bar ------------------------------------------------------------ */
+.workspace {
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+  height: 100%;
+  background: var(--bg);
+}
+.tabbar {
+  display: flex;
+  align-items: flex-start;
+  flex: 0 0 38px;
+  user-select: none;
+}
+.tabbar-tabs {
+  position: relative;
+  display: flex;
+  flex: 0 1 auto;
+  gap: 2px;
+  min-width: 0;
+  overflow-x: auto;
+  overflow-y: hidden;
+  scroll-behavior: smooth;
+  /* A classic (non-overlay) scrollbar would eat a third of the bar. Scrolling
+     still works: wheel, trackpad, and the scrollIntoView on selection. */
+  scrollbar-width: none;
+}
+.tabbar-tabs::-webkit-scrollbar {
+  display: none;
+}
+/* Auto-scroll steps the offset every frame; smooth would lag behind. */
+.tabbar-tabs.reordering {
+  scroll-behavior: auto;
+}
+.tabbar-tabs.reordering,
+.tabbar-tabs.reordering * {
+  cursor: grabbing;
+}
+/* With the scrollbar gone, a chip cut off mid-letter is the only sign there's
+   more to reach, so that edge fades instead. syncTabOverflow sets the classes,
+   and only on the side that actually has hidden chips. */
+.tabbar-tabs.fade-right {
+  -webkit-mask-image: linear-gradient(to right, #000 calc(100% - 36px), transparent);
+}
+.tabbar-tabs.fade-left {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 36px);
+}
+.tabbar-tabs.fade-left.fade-right {
+  -webkit-mask-image: linear-gradient(to right, transparent, #000 36px, #000 calc(100% - 36px), transparent);
+}
+.tab-chip {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex: 0 1 auto;
+  width: 176px;
+  min-width: 108px;
+  height: 36px;
+  padding: 0 8px 0 14px;
+  background: var(--pane);
+  color: var(--muted);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.tab-chip:hover {
+  background: var(--header);
+  color: var(--text-strong);
+}
+.tab-chip.active {
+  height: 38px;
+  background: var(--pane-active);
+  color: var(--text-strong);
+  font-weight: 600;
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+.tab-chip.active:hover {
+  background: var(--pane-active);
+}
+.tab-chip.attention {
+  background: var(--header-waiting);
+  color: var(--text-strong);
+  font-weight: 600;
+  box-shadow: inset 0 3px 0 var(--waiting);
+}
+.tab-chip.attention:hover {
+  background: var(--header-waiting);
+}
+/* active tab holding a waiting pane: stays blue, gains the icon */
+.tab-chip.active.attention,
+.tab-chip.active.attention:hover {
+  background: var(--pane-active);
+  box-shadow: inset 0 3px 0 var(--accent);
+}
+.tab-chip:focus-visible {
+  outline-offset: -3px;
+}
+.tab-chip-title {
+  flex: 1 1 auto;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+/* speech bubble with "!", shared by the tab and the pane header */
+.attention-icon {
+  width: 16px;
+  height: 16px;
+  color: var(--waiting);
+  --ask-ink: var(--waiting-text);
+}
+.tab-chip-close {
+  display: none;
+  align-items: center;
+  justify-content: center;
+  flex: none;
+  width: 20px;
+  height: 20px;
+  padding: 0;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: var(--icon);
+  cursor: pointer;
+}
+.tab-chip-close .icon {
+  width: 14px;
+  height: 14px;
+}
+.tab-chip:hover .tab-chip-close,
+.tab-chip.active .tab-chip-close,
+.tab-chip:focus-within .tab-chip-close {
+  display: inline-flex;
+}
+.tab-chip-close:hover {
+  background: color-mix(in srgb, var(--icon) 24%, transparent);
+  color: var(--text-strong);
+}
+.tab-chip.dragging {
+  z-index: 1;
+  background: var(--header-focus);
+  color: var(--text-strong);
+  box-shadow: 0 0 0 1px var(--accent), var(--shadow);
+  cursor: grabbing;
+}
+.tab-drop-indicator {
+  display: none;
+  position: absolute;
+  top: 6px;
+  z-index: 2;
+  width: 3px;
+  height: 24px;
+  border-radius: 2px;
+  background: var(--accent);
+  pointer-events: none;
+}
+.tab-chip-input {
+  flex: 1 1 auto;
+  min-width: 0;
+  width: 100%;
+  height: 24px;
+  margin-left: -7px;
+  padding: 0 6px;
+  border: 1px solid var(--accent);
+  border-radius: 3px;
+  background: var(--input-bg);
+  color: var(--text-strong);
+  font: 500 13px/1 var(--font-ui);
+}
+.tab-new {
+  margin: 5px 4px 0 6px;
+}
+.tabbar-actions {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: none;
+  height: 36px;
+  margin-left: auto;
+  padding: 0 8px 0 6px;
+}
+/* Telegram: on = filled plane, muted = outline + slash, offline = badge */
+.tabbar-telegram {
+  position: relative;
+  color: var(--accent);
+}
+.tabbar-telegram .icon {
+  fill: currentColor;
+}
+.tabbar-telegram .mute-slash,
+.tabbar-telegram .offline-mark {
+  display: none;
+}
+.tabbar-telegram.muted {
+  color: var(--icon);
+}
+.tabbar-telegram.muted .icon {
+  fill: none;
+}
+.tabbar-telegram.muted .mute-slash {
+  display: block;
+}
+.tabbar-telegram.offline {
+  color: var(--error);
+}
+.tabbar-telegram.offline .offline-mark {
+  display: block;
+}
+.tabbar-telegram.unconfigured {
+  color: var(--muted);
+}
+.tabbar-telegram.unconfigured .icon {
+  fill: none;
+  stroke-dasharray: 2 2.4;
+}
+
+/* ---- panes -------------------------------------------------------------- */
+.tabs-viewport {
+  position: relative;
+  flex: 1 1 auto;
+  min-height: 0;
+}
+.tab-container {
+  position: absolute;
+  inset: 0;
+  display: flex;
+}
+/* display:flex above would beat the UA rule for [hidden] */
+.tab-container[hidden] {
+  display: none;
+}
+.split {
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.split.row {
+  flex-direction: row;
+}
+.split.column {
+  flex-direction: column;
+}
+.pane {
+  position: relative;
+  /* Its own stacking context: a find bar or a document open in one pane must
+     not float over another pane that gets zoomed on top of it. */
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  min-height: 0;
+  overflow: hidden;
+  background: var(--pane);
+  color: var(--text);
+}
+.pane.focused {
+  background: var(--pane-active);
+  color: var(--text-strong);
+}
+.pane.attention {
+  background: var(--pane-waiting);
+  color: var(--text-strong);
+}
+/* Lifted over the rest of the layout instead of being pulled out of the tree,
+   so its terminal and pty are untouched. The offset resolves against
+   .tab-container: .split must stay unpositioned. */
+.pane.zoomed {
+  position: absolute;
+  inset: 0;
+  z-index: 5;
+}
+/* The panes underneath keep their box (their ptys must not resize), but the
+   keyboard can't be allowed to land on buttons nobody can see. */
+.tab-container:has(.pane.zoomed) .pane:not(.zoomed) .pane-header {
+  visibility: hidden;
+}
+.pane-body {
+  position: relative;
+  flex: 1 1 0;
+  min-height: 0;
+  overflow: hidden;
+}
+.pane-header {
+  position: relative;
+  display: flex;
+  align-items: center;
+  flex: 0 0 32px;
+  padding: 0 4px;
+  background: var(--header);
+  container: pane-header / inline-size;
+  user-select: none;
+}
+.pane-header::before {
+  content: '';
+  position: absolute;
+  inset: 0 0 auto;
+  height: 3px;
+}
+.pane.focused .pane-header {
+  background: var(--header-focus);
+}
+.pane.focused .pane-header::before {
+  background: var(--accent);
+}
+.pane.attention .pane-header {
+  background: var(--header-waiting);
+}
+.pane.attention .pane-header::before {
+  background: var(--waiting);
+  animation: attention-pulse 1.2s ease-in-out 4;
+}
+@keyframes attention-pulse {
+  50% {
+    opacity: 0.25;
+  }
+}
+.pane.focused .pane-btn:not(.on),
+.pane.attention .pane-btn:not(.on) {
+  color: var(--text-strong);
+}
+.pane-title {
+  min-width: 0;
+  padding: 0 4px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text);
+}
+.pane.focused .pane-title,
+.pane.attention .pane-title {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.pane-btn-star-active .icon {
+  fill: currentColor;
+}
+.pane-attention {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 20px;
+  margin-left: 6px;
+  padding: 0 9px 0 6px;
+  border-radius: 3px;
+  background: var(--waiting);
+  color: var(--waiting-text);
+  font-weight: 600;
+  white-space: nowrap;
+}
+.pane.attention .pane-attention {
+  display: flex;
+}
+.pane-attention .attention-icon {
+  color: var(--waiting-text);
+  --ask-ink: var(--waiting);
+}
+/* only on a zoomed pane that hides others */
+.pane-zoom-note {
+  display: none;
+  align-items: center;
+  gap: 6px;
+  flex: none;
+  height: 20px;
+  margin-left: 8px;
+  padding: 0 8px 0 5px;
+  border: 1px solid currentColor;
+  border-radius: 3px;
+  color: var(--text-strong);
+  white-space: nowrap;
+}
+.pane-zoom-note .icon {
+  width: 15px;
+  height: 15px;
+}
+.pane.zoomed .pane-zoom-note {
+  display: flex;
+}
+.pane .pane-zoom-note[hidden] {
+  display: none;
+}
+.pane-buttons {
+  display: flex;
+  align-items: center;
+  flex: none;
+  margin-left: auto;
+}
+.pane-sep {
+  width: 1px;
+  height: 16px;
+  margin: 0 5px;
+  background: color-mix(in srgb, var(--icon) 34%, transparent);
+}
+.pane-attention .short {
+  display: none;
+}
+/* Narrow panes: the label shortens, then buttons move into the "more" menu.
+   Queried on the header and not on .pane, which also hosts the document viewer:
+   containment there would change what its position:absolute resolves against.
+   pane-menu.ts has the same 420px and decides what the menu takes over. */
+@container pane-header (max-width: 540px) {
+  .pane-attention .long {
+    display: none;
+  }
+  .pane-attention .short {
+    display: inline;
+  }
+}
+@container pane-header (max-width: 420px) {
+  .pane-wide {
+    display: none;
+  }
+}
+@container pane-header (max-width: 300px) {
+  .pane-attention {
+    padding: 0 3px;
+  }
+  .pane-attention .short {
+    display: none;
+  }
+}
+.splitter {
+  position: relative;
+  flex: 0 0 4px;
+  background: var(--splitter);
+  z-index: 2;
+  touch-action: none;
+}
+.splitter.row {
+  cursor: col-resize;
+}
+.splitter.column {
+  cursor: row-resize;
+}
+/* 4px is what the eye needs, not what a hand can hit: the grab area overlaps
+   the panes by 3px a side, without taking those pixels from the terminals. */
+.splitter::before {
+  content: '';
+  position: absolute;
+}
+.splitter.row::before {
+  inset: 0 -3px;
+}
+.splitter.column::before {
+  inset: -3px 0;
+}
+.splitter:hover,
+.splitter.dragging {
+  background: var(--accent);
+}
+
+/* ---- menus: pane "more" menu and right-click ---------------------------- */
+.context-menu {
+  position: fixed;
+  z-index: 100;
+  width: 232px;
+  padding: 5px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  color: var(--text-strong);
+  box-shadow: var(--shadow);
+}
+.context-menu-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  height: 30px;
+  padding: 0 8px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: inherit;
+  font: 500 13px/1 var(--font-ui);
+  text-align: left;
+  white-space: nowrap;
+  cursor: pointer;
+}
+.context-menu-item:hover,
+.context-menu-item:focus-visible {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.context-menu-item:active {
+  background: var(--accent-hover);
+  color: var(--accent-text);
+}
+.context-menu-item:disabled {
+  background: transparent;
+  color: var(--muted);
+  opacity: 0.6;
+}
+.context-menu-item kbd {
+  margin-left: auto;
+  font: inherit;
+  opacity: 0.85;
+}
+.context-menu-sep {
+  height: 1px;
+  margin: 5px 3px;
+  background: var(--border);
+}
+
+/* ---- fields ------------------------------------------------------------- */
+.settings-input,
+.search-input,
+.config-textarea {
+  min-width: 0;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--input-bg);
+  color: var(--text-strong);
+  font: 400 12.5px/1.4 var(--font-mono);
+}
+.settings-input {
+  flex: 1 1 auto;
+  width: 100%;
+  height: 32px;
+  padding: 0 10px;
+}
+.settings-input::placeholder,
+.search-input::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+.settings-input:hover,
+.search-input:hover,
+.config-textarea:hover {
+  border-color: var(--text);
+}
+.settings-input:focus,
+.search-input:focus,
+.config-textarea:focus {
+  border-color: var(--accent);
+  outline: 2px solid var(--focus);
+  outline-offset: 0;
+}
+.settings-input:disabled {
+  opacity: 0.5;
+  border-style: dashed;
+}
+.settings-input.invalid,
+.config-textarea.invalid,
+.search-input.no-match {
+  border-color: var(--error);
+}
+select.settings-input {
+  appearance: none;
+  padding-right: 32px;
+  font-family: var(--font-ui);
+  font-weight: 500;
+}
+.select-wrap {
+  position: relative;
+  display: flex;
+  flex: 1 1 auto;
+}
+.select-wrap .icon {
+  position: absolute;
+  right: 8px;
+  top: 7px;
+  pointer-events: none;
+  color: var(--icon);
+}
+/* a checkbox drawn as a switch: knob side and tick carry the state too */
+.settings-switch {
+  appearance: none;
+  position: relative;
+  flex: none;
+  width: 34px;
+  height: 20px;
+  margin: 0;
+  border: 1.5px solid var(--control-border);
+  border-radius: 10px;
+  background: var(--input-bg);
+  cursor: pointer;
+}
+.settings-switch::before {
+  content: '';
+  position: absolute;
+  top: 2.5px;
+  left: 3px;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+  background: var(--control-border);
+}
+.settings-switch:hover {
+  border-color: var(--text);
+}
+.settings-switch:checked {
+  border-color: var(--accent);
+  background: var(--accent);
+}
+.settings-switch:checked::before {
+  left: 16px;
+  background: var(--accent-text);
+}
+.settings-switch:checked::after {
+  content: '';
+  position: absolute;
+  left: 6px;
+  top: 3.5px;
+  width: 3px;
+  height: 7px;
+  border: solid var(--accent-text);
+  border-width: 0 1.8px 1.8px 0;
+  transform: rotate(42deg);
+}
+.settings-switch:checked:hover {
+  border-color: var(--accent-hover);
+  background: var(--accent-hover);
+}
+.settings-switch:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+/* ---- buttons ------------------------------------------------------------ */
+.config-cancel,
+.config-save,
+.confirm-danger {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  height: 32px;
+  padding: 0 16px;
+  border: 0;
+  border-radius: var(--radius);
+  font: 600 13px/1 var(--font-ui);
+  white-space: nowrap;
+  cursor: pointer;
+}
+.config-cancel {
+  background: var(--btn);
+  color: var(--text-strong);
+}
+.config-cancel:hover {
+  background: var(--btn-hover);
+}
+.config-cancel:active {
+  background: var(--btn-active);
+}
+.config-save {
+  background: var(--accent);
+  color: var(--accent-text);
+}
+.config-save:hover {
+  background: var(--accent-hover);
+}
+.config-save:active {
+  background: var(--accent);
+  box-shadow: inset 0 0 0 2px var(--accent-text);
+}
+.confirm-danger {
+  background: var(--error);
+  color: var(--error-text);
+}
+.confirm-danger:hover {
+  background: var(--error-hover);
+}
+.confirm-danger:active {
+  background: var(--error);
+  box-shadow: inset 0 0 0 2px var(--error-text);
+}
+.config-cancel:disabled,
+.config-save:disabled,
+.confirm-danger:disabled {
+  background: var(--btn);
+  color: var(--muted);
+  cursor: default;
+}
+
+/* ---- dialogs ------------------------------------------------------------ */
+.config-overlay {
+  position: fixed;
+  inset: 0;
+  /* above a full-window document (200): Settings can be opened from the menu
+     while one is up, and a dialog that holds the focus has to be visible */
+  z-index: 300;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--overlay);
+}
+.config-modal {
+  display: flex;
+  flex-direction: column;
+  width: 640px;
+  max-width: 92%;
+  max-height: 86%;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.settings-title {
+  padding: 18px 20px 0;
+  color: var(--text-strong);
+  font-size: 16px;
+  font-weight: 600;
+  line-height: 1.3;
+}
+.modal-body {
+  padding: 12px 20px 18px;
+  min-height: 0;
+  overflow: hidden auto;
+}
+.config-buttons {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+  padding: 12px 20px;
+  border-top: 1px solid var(--border);
+}
+.config-error {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  flex: 1 1 auto;
+  min-width: 0;
+  color: var(--error);
+  font-size: 12.5px;
+  line-height: 1.4;
+}
+.config-error:empty {
+  display: none;
+}
+.config-error .icon {
+  width: 16px;
+  height: 16px;
+  margin-top: 1px;
+}
+.settings-hint {
+  color: var(--hint);
+  font-size: 12.5px;
+  line-height: 1.5;
+  font-weight: 400;
+}
+.confirm-modal {
+  width: 440px;
+}
+.confirm-message {
+  color: var(--text);
+  font-size: 13.5px;
+  font-weight: 400;
+  line-height: 1.55;
+  white-space: pre-line;
+}
+.config-path {
+  color: var(--muted);
+  font: 400 12px/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.config-textarea {
+  display: block;
+  width: 100%;
+  height: 200px;
+  margin-top: 10px;
+  padding: 10px 12px;
+  line-height: 1.6;
+  resize: vertical;
+  tab-size: 2;
+}
+
+/* ---- settings ----------------------------------------------------------- */
+.settings-modal {
+  width: 760px;
+}
+.settings-layout {
+  display: flex;
+  height: 372px;
+  min-height: 0;
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.settings-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  flex: 0 0 172px;
+  padding: 10px 8px;
+  border-right: 1px solid var(--border);
+}
+.settings-nav button {
+  height: 32px;
+  padding: 0 12px;
+  border: 0;
+  border-radius: var(--radius);
+  background: transparent;
+  color: var(--text);
+  font: 500 13px/1 var(--font-ui);
+  text-align: left;
+  cursor: pointer;
+}
+.settings-nav button:hover {
+  background: var(--btn);
+}
+.settings-nav button[aria-selected='true'] {
+  background: var(--header-focus);
+  color: var(--text-strong);
+  font-weight: 600;
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.settings-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  flex: 1 1 auto;
+  min-width: 0;
+  padding: 18px 20px;
+  overflow: hidden auto;
+}
+.settings-panel[hidden] {
+  display: none;
+}
+.settings-row {
+  display: grid;
+  grid-template-columns: 150px minmax(0, 1fr);
+  align-items: center;
+  gap: 4px 16px;
+}
+.settings-label {
+  color: var(--text-strong);
+  line-height: 1.35;
+}
+.settings-row .settings-hint {
+  grid-column: 2;
+}
+/* switches read label first, control at the end */
+.settings-row.toggle {
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+.settings-row.toggle .settings-hint {
+  grid-column: 1;
+}
+.settings-hook-file {
+  grid-column: 1;
+  color: var(--hint);
+  font: 400 12px/1.5 var(--font-mono);
+  overflow-wrap: anywhere;
+}
+.settings-hook-state {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  color: var(--text);
+  font-size: 12.5px;
+}
+.settings-hook-state .icon {
+  width: 14px;
+  height: 14px;
+}
+
+/* ---- find bar ----------------------------------------------------------- */
+.search-bar {
+  position: absolute;
+  top: 6px;
+  right: 14px;
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  max-width: calc(100% - 28px);
+  padding: 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  box-shadow: var(--shadow);
+}
+.search-input {
+  flex: 0 1 190px;
+  width: 190px;
+  height: 26px;
+  padding: 0 8px;
+}
+.search-count {
+  flex: none;
+  min-width: 46px;
+  padding: 0 6px;
+  color: var(--text);
+  font-size: 12px;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+  white-space: nowrap;
+}
+.search-input.no-match + .search-count {
+  color: var(--error);
+  font-weight: 600;
+}
+.search-toggle {
+  font-family: var(--font-mono);
+}
+
+/* ---- document list ------------------------------------------------------ */
+.docs-dropdown {
+  position: absolute;
+  top: 6px;
+  right: 14px;
+  z-index: 40;
+  display: flex;
+  flex-direction: column;
+  width: min(420px, calc(100% - 28px));
+  /* a short pane clips whatever doesn't fit, filter and all */
+  max-height: min(420px, calc(100% - 12px));
+  border: 1px solid var(--border);
+  border-radius: var(--radius-lg);
+  background: var(--panel);
+  color: var(--text);
+  box-shadow: var(--shadow);
+}
+.docs-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 6px 6px 4px 12px;
+}
+.docs-root {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.docs-filter {
+  flex: none;
+  width: auto;
+  height: 30px;
+  margin: 0 8px;
+}
+.docs-list {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+  padding: 6px 8px 8px;
+  overflow: hidden auto;
+}
+.docs-row {
+  display: flex;
+  align-items: center;
+  flex: none;
+  height: 28px;
+  padding: 0 8px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.docs-row.active {
+  background: var(--header-focus);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+.docs-path,
+.favorites-path {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-strong);
+  font: 400 12.5px/1.4 var(--font-mono);
+}
+.docs-row.pinned .docs-path {
+  font-weight: 700;
+}
+.docs-dir {
+  color: var(--muted);
+}
+.docs-row.active .docs-dir {
+  color: var(--text);
+}
+.docs-list > .settings-hint {
+  padding: 10px 8px;
+}
+.docs-note {
+  padding: 8px 16px;
+  border-top: 1px solid var(--border);
+}
+
+/* ---- favorites and shortcuts -------------------------------------------- */
+.favorites-modal {
+  width: 480px;
+}
+.favorites-list {
+  padding: 10px 12px 14px;
+  min-height: 0;
+  overflow: hidden auto;
+}
+.favorites-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  height: 36px;
+  padding: 0 4px 0 8px;
+  border-radius: var(--radius);
+  cursor: pointer;
+}
+.favorites-row:hover,
+.favorites-row:focus-within {
+  background: var(--header-focus);
+}
+.favorites-remove {
+  visibility: hidden;
+}
+.favorites-row:hover .favorites-remove,
+.favorites-row:focus-within .favorites-remove {
+  visibility: visible;
+}
+.shortcuts-list {
+  flex: 1 1 auto;
+  padding: 0 20px 18px;
+  min-height: 0;
+  overflow: hidden auto;
+}
+.shortcuts-group {
+  margin: 18px 0 4px;
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.shortcuts-row {
+  display: grid;
+  grid-template-columns: 168px minmax(0, 1fr);
+  align-items: center;
+  gap: 16px;
+  min-height: 28px;
+}
+.shortcuts-keys {
+  display: flex;
+  justify-content: flex-end;
+  align-items: center;
+  gap: 4px;
+  color: var(--hint);
+  font-size: 12px;
+}
+.shortcuts-keys kbd {
+  min-width: 22px;
+  padding: 2px 6px;
+  border: 1px solid var(--control-border);
+  border-radius: 3px;
+  background: var(--input-bg);
+  color: var(--text-strong);
+  font: 400 11.5px/1.4 var(--font-mono);
+  text-align: center;
+  white-space: nowrap;
+}
+.shortcuts-label {
+  color: var(--text);
+}
+
+/* ---- document viewer ---------------------------------------------------- */
+.md-viewer {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  display: flex;
+  flex-direction: column;
+  background: var(--pane-active);
+}
+.md-viewer.fullscreen {
+  position: fixed;
+  z-index: 200;
+}
+.md-bar {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  flex: 0 0 34px;
+  padding: 0 4px;
+  border-bottom: 1px solid var(--header-border);
+  background: var(--header);
+}
+.md-title {
+  min-width: 0;
+  padding: 0 6px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: var(--text-strong);
+  font: 400 12.5px/1.4 var(--font-mono);
+}
+.md-spacer {
+  flex: 1 1 auto;
+}
+.md-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow: hidden auto;
+}
+.md-body {
+  max-width: 78ch;
+  margin: 0 auto;
+  padding: 26px 30px 64px;
+  color: var(--text);
+  font: 400 14.5px/1.65 var(--font-ui);
+}
+.md-body h1,
+.md-body h2,
+.md-body h3,
+.md-body h4 {
+  margin: 1.5em 0 0.5em;
+  color: var(--text-strong);
+  font-weight: 600;
+  line-height: 1.25;
+}
+.md-body h1 {
+  font-size: 26px;
+  letter-spacing: -0.01em;
+}
+.md-body h2 {
+  font-size: 19px;
+}
+.md-body h3 {
+  font-size: 16px;
+}
+.md-body > :first-child {
+  margin-top: 0;
+}
+.md-body p {
+  margin: 0 0 1em;
+}
+.md-body strong {
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.md-body a {
+  color: var(--accent);
+  text-underline-offset: 2px;
+}
+.md-body code {
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--btn);
+  color: var(--text-strong);
+  font: 400 0.87em/1.5 var(--font-mono);
+}
+.md-body pre.md-pre {
+  margin: 0 0 1.2em;
+  padding: 12px 14px;
+  overflow: hidden auto;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--pane);
+  color: var(--text);
+}
+.md-body pre.md-pre code {
+  padding: 0;
+  background: none;
+  color: inherit;
+  font-size: 12.5px;
+  line-height: 1.6;
+}
+.md-body blockquote {
+  margin: 0 0 1.2em;
+  padding: 0 0 0 16px;
+  border-left: 3px solid var(--control-border);
+  color: var(--muted);
+}
+.md-body table {
+  width: 100%;
+  margin: 0 0 1.4em;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+.md-body th,
+.md-body td {
+  padding: 7px 12px 7px 0;
+  border-bottom: 1px solid var(--border);
+  text-align: left;
+  vertical-align: top;
+}
+.md-body th {
+  border-bottom-color: var(--control-border);
+  color: var(--text-strong);
+  font-weight: 600;
+}
+.md-body img {
+  max-width: 100%;
+}
+.md-body hr {
+  margin: 2em 0;
+  border: 0;
+  border-top: 1px solid var(--border);
+}
+.md-task {
+  margin-right: 4px;
+  color: var(--muted);
+}
+/* A path that resolved to nothing, or a web image that wasn't fetched: the alt
+   text as a chip instead of a broken-image icon. */
+.md-body .md-img-missing {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  margin: 0 6px 6px 0;
+  padding: 2px 8px;
+  border: 1px dashed var(--control-border);
+  border-radius: 3px;
+  color: var(--muted);
+  font-size: 12px;
+}
+.md-mermaid {
+  margin: 0 0 1.4em;
+  padding: 18px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+  background: var(--pane);
+  text-align: center;
+  overflow-x: auto;
+}
+/* The source is the element's text until mermaid replaces it with an SVG; hide
+   it in between rather than flashing the diagram's code. */
+.md-mermaid.pending {
+  visibility: hidden;
+}
+.md-mermaid svg {
+  max-width: 100%;
+  height: auto;
+}
+.md-error,
+.md-mermaid-error {
+  padding: 10px 12px;
+  border: 1px solid var(--error);
+  border-radius: var(--radius);
+  color: var(--error);
+  font: 400 12.5px/1.5 var(--font-mono);
+}
+.md-mermaid-error {
+  text-align: left;
+  white-space: pre-wrap;
+}
+.search-bar.md-find {
+  top: 40px;
+  right: 22px;
+  z-index: 21;
+}
+/* Painted with the CSS Custom Highlight API, so no <mark> is ever injected into
+   the rendered document. */
+::highlight(md-find) {
+  background-color: var(--find);
+}
+::highlight(md-find-active) {
+  background-color: var(--find-active);
+  color: var(--find-active-text);
+}
+/* highlight.js tokens on the theme's own, so code follows light/dark instead of
+   shipping two stylesheets */
+.hljs-comment,
+.hljs-quote {
+  color: var(--muted);
+  font-style: italic;
+}
+.hljs-keyword,
+.hljs-literal,
+.hljs-doctag,
+.hljs-name,
+.hljs-selector-tag {
+  color: var(--code-keyword);
+}
+.hljs-string,
+.hljs-addition,
+.hljs-attribute,
+.hljs-regexp {
+  color: var(--code-string);
+}
+.hljs-number,
+.hljs-type,
+.hljs-variable,
+.hljs-template-variable,
+.hljs-built_in {
+  color: var(--code-number);
+}
+.hljs-title,
+.hljs-section {
+  color: var(--code-title);
+}
+.hljs-attr,
+.hljs-symbol,
+.hljs-bullet,
+.hljs-meta {
+  color: var(--code-attr);
+}
+.hljs-deletion {
+  color: var(--error);
+}
+.hljs-emphasis {
+  font-style: italic;
+}
+.hljs-strong {
+  font-weight: 700;
+}
+
+/* ---- scrollbars and motion ---------------------------------------------- */
+/* Styled only through ::-webkit-*: setting `scrollbar-width` or
+   `scrollbar-color` puts Chromium back on its own painter for that element and
+   drops these rules. The transparent border is the padding that keeps the thumb
+   off the edge of its gutter. */
+::-webkit-scrollbar {
+  width: 14px;
+  height: 14px;
+}
+::-webkit-scrollbar-track,
+::-webkit-scrollbar-corner {
+  background: transparent;
+}
+::-webkit-scrollbar-thumb {
+  border: 4px solid transparent;
+  border-radius: 8px;
+  background: var(--scroll-thumb) padding-box;
+}
+::-webkit-scrollbar-thumb:hover {
+  background: var(--scroll-thumb-hover) padding-box;
+}
+/* xterm's scrollbar is a div it draws itself, so the rules above never reach it.
+   Its colours come from the terminal theme (themes.ts); the geometry has to be
+   matched here. xterm writes the slider's width and offset inline, so landing
+   the same 6px thumb inside a 4px gutter needs !important. */
+.xterm .xterm-scrollable-element > .scrollbar.vertical > .slider {
+  width: 6px !important;
+  left: 4px !important;
+  border-radius: 3px;
+}
+.xterm .xterm-scrollable-element > .scrollbar.horizontal > .slider {
+  height: 6px !important;
+  top: 4px !important;
+  border-radius: 3px;
+}
+@media (prefers-reduced-motion: reduce) {
+  * {
+    animation: none !important;
+    transition: none !important;
+    scroll-behavior: auto !important;
+  }
+}

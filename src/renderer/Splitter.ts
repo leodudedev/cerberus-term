@@ -1,6 +1,5 @@
 import type { Dir } from './pane-tree.js';
 
-const THICKNESS = 6; // px
 const MIN_PANE = 60; // px — min size per side
 
 // A draggable bar placed between a split's two children. Self-contained: it
@@ -13,15 +12,9 @@ export function makeSplitter(
   onCommit: (ratio: number) => void
 ): HTMLElement {
   const el = document.createElement('div');
-  el.className = 'splitter';
+  // Thickness, colour and grab area live in styles.css, keyed on the direction.
+  el.className = `splitter ${dir}`;
   const horizontal = dir === 'row'; // children side by side -> vertical bar
-  el.style.cssText = [
-    'flex:0 0 ' + THICKNESS + 'px',
-    'background:#2a2a2a',
-    'z-index:2',
-    horizontal ? 'cursor:col-resize' : 'cursor:row-resize',
-    horizontal ? 'height:100%' : 'width:100%'
-  ].join(';');
 
   let dragging = false;
 

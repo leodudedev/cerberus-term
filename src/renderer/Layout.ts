@@ -51,9 +51,6 @@ function collectLeafIds(node: PaneNode, out: Set<string>): void {
 // Re-applied every render so stale flex from a previous layout can't linger.
 function sizeChild(el: HTMLElement, grow: number): void {
   el.style.flex = `${grow} 1 0`;
-  el.style.overflow = 'hidden';
-  el.style.minWidth = '0';
-  el.style.minHeight = '0';
 }
 
 // Renders a PaneNode tree to nested flex layout while keeping live terminals.
@@ -133,9 +130,7 @@ export class Layout {
 
     const newRoot = this.build(root);
     // Root fills the container regardless of any stale flex from prior layouts.
-    newRoot.style.flex = '';
-    newRoot.style.width = '100%';
-    newRoot.style.height = '100%';
+    sizeChild(newRoot, 1);
     this.container.replaceChildren(newRoot);
     this.applyFocusStyles();
   }
@@ -324,8 +319,7 @@ export class Layout {
     if (node.type === 'leaf') return this.leafEl(node.id);
 
     const div = document.createElement('div');
-    div.className = 'split';
-    div.style.cssText = `display:flex;flex-direction:${node.dir};width:100%;height:100%`;
+    div.className = `split ${node.dir}`;
 
     const a = this.build(node.a);
     const b = this.build(node.b);
@@ -352,12 +346,9 @@ export class Layout {
       const el = document.createElement('div');
       el.className = 'pane';
       el.dataset['leafId'] = id;
-      el.style.cssText =
-        'position:relative;display:flex;flex-direction:column;width:100%;height:100%;overflow:hidden;background:var(--bg);box-sizing:border-box';
 
       const body = document.createElement('div');
       body.className = 'pane-body';
-      body.style.cssText = 'flex:1 1 0;position:relative;overflow:hidden;min-height:0';
 
       const spec = this.paneSpecs.get(id);
       const cwd = spec?.cwd ?? this.cwdFor(id);
