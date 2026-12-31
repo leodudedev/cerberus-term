@@ -1,43 +1,46 @@
-// Thin per-pane header: title left, operation buttons right. Buttons dispatch
-// the same 'pane-cmd' window event as the temp keymap, tagged with this pane's
-// leafId so they act on their own pane regardless of focus.
+// Thin per-pane header: star, title and state on the left, operation buttons on
+// the right. Buttons dispatch the same 'pane-cmd' window event as the temp
+// keymap, tagged with this pane's leafId so they act on their own pane
+// regardless of focus.
 
-import { iconButton, ICONS, nameButton } from './icons.js';
+import { iconButton, iconEl, ICONS, nameButton } from './icons.js';
+import { openPaneMoreMenu } from './PaneContextMenu.js';
+import { emitPaneCmd, type PaneCmd } from './pane-menu.js';
 
-type PaneCmd =
-  | 'split-right'
-  | 'split-down'
-  | 'kill'
-  | 'config'
-  | 'toggle-favorite'
-  | 'open-favorites'
-  | 'open-docs'
-  | 'zoom';
-
-function emit(cmd: PaneCmd, leafId: string): void {
-  window.dispatchEvent(new CustomEvent('pane-cmd', { detail: { cmd, leafId } }));
-}
-
-function button(icon: string, name: string, cmd: PaneCmd, leafId: string): HTMLButtonElement {
+function button(icon: string, name: string, onClick: () => void): HTMLButtonElement {
   const b = iconButton('pane-btn', icon, name);
   b.addEventListener('pointerdown', (e) => e.stopPropagation());
   b.addEventListener('click', (e) => {
     e.stopPropagation();
-    emit(cmd, leafId);
+    onClick();
   });
   return b;
 }
 
-// The buttons come in groups — read, favorites, split, window — and a hairline
-// between them is what keeps eight same-weight icons from reading as one run.
 function separator(): HTMLElement {
   const s = document.createElement('span');
   s.className = 'pane-sep';
+  s.setAttribute('aria-hidden', 'true');
+  return s;
+}
+
+// Hidden by the container query when the header is narrow; the "..." menu offers
+// the same commands there (pane-menu.ts).
+function wide<T extends HTMLElement>(el: T): T {
+  el.classList.add('pane-wide');
+  return el;
+}
+
+function text(className: string, value: string): HTMLSpanElement {
+  const s = document.createElement('span');
+  s.className = className;
+  s.textContent = value;
   return s;
 }
 
 export interface PaneHeader {
   el: HTMLElement;
+  setTitle: (title: string) => void;
   /** Flip the zoom button between "zoom" and "restore". */
   setZoomActive: (active: boolean) => void;
   setFavoriteActive: (active: boolean) => void;
@@ -46,42 +49,70 @@ export interface PaneHeader {
 export function makePaneHeader(
   leafId: string,
   focus: () => void,
-  opts: { favorites?: boolean } = {}
+  opts: { follower?: boolean } = {}
 ): PaneHeader {
+  // Favorites act on a pane's live cwd; follower/read-only panes tail a log and
+  // have no interactive shell to cd, so they don't get the star. Same gate for
+  // the document list: a follower tails a log outside any project of its own, so
+  // it would be listing someone else's markdown.
+  const follower = opts.follower === true;
+  const cmd = (icon: string, name: string, c: PaneCmd): HTMLButtonElement =>
+    button(icon, name, () => emitPaneCmd(c, leafId));
+
   const header = document.createElement('div');
   header.className = 'pane-header';
 
-  const title = document.createElement('span');
-  title.className = 'pane-title';
-  title.textContent = 'terminal';
+  const star = cmd(ICONS.star, 'Add to favorites', 'toggle-favorite');
+  star.classList.add('pane-btn-star');
+
+  const title = text('pane-title', '');
+
+  // Shown by .pane.attention. One name for the lot: the words shorten and then
+  // go away as the pane narrows, what it means doesn't.
+  const attention = document.createElement('span');
+  attention.className = 'pane-attention';
+  attention.setAttribute('role', 'img');
+  attention.setAttribute('aria-label', 'Waiting for permission');
+  attention.append(
+    iconEl(ICONS.waiting),
+    text('long', 'Waiting for permission'),
+    text('short', 'Waiting')
+  );
+
+  const zoom = cmd(ICONS.expand, 'Zoom pane (Ctrl+B z)', 'zoom');
+
+  const more = button(ICONS.more, 'More actions', () => {
+    // The same box the container query measures, so the menu can't disagree with
+    // what the header is showing.
+    const cs = getComputedStyle(header);
+    const headerWidth =
+      header.getBoundingClientRect().width -
+      parseFloat(cs.paddingLeft) -
+      parseFloat(cs.paddingRight);
+    openPaneMoreMenu(more, { leafId, headerWidth, follower });
+  });
+  more.setAttribute('aria-haspopup', 'menu');
+  more.setAttribute('aria-expanded', 'false');
 
   const buttons = document.createElement('div');
   buttons.className = 'pane-buttons';
-
-  // Favorites act on a pane's live cwd; follower/read-only panes tail a log and
-  // have no interactive shell to cd, so they don't get the star/heart buttons.
-  // Same gate for the document list: a follower tails a log outside any project
-  // of its own, so it would be listing someone else's markdown.
-  const showFavorites = opts.favorites !== false;
-  const star = button(ICONS.star, 'Add to favorites', 'toggle-favorite', leafId);
-  star.classList.add('pane-btn-star');
-  const heart = button(ICONS.favorites, 'Open favorites', 'open-favorites', leafId);
-  const docs = button(ICONS.doc, 'Project docs', 'open-docs', leafId);
-  docs.classList.add('pane-btn-docs');
-
-  const zoom = button(ICONS.expand, 'Zoom pane (Ctrl+B z)', 'zoom', leafId);
-
-  if (showFavorites) buttons.append(docs, separator(), star, heart, separator());
+  if (!follower) {
+    const docs = cmd(ICONS.doc, 'Project docs', 'open-docs');
+    docs.classList.add('pane-btn-docs');
+    buttons.append(wide(docs), wide(separator()));
+  }
   buttons.append(
-    button(ICONS.splitRight, 'Split right', 'split-right', leafId),
-    button(ICONS.splitDown, 'Split down', 'split-down', leafId),
-    separator(),
-    button(ICONS.config, 'Edit .cerberus.json', 'config', leafId),
+    wide(cmd(ICONS.splitRight, 'Split right', 'split-right')),
+    wide(cmd(ICONS.splitDown, 'Split down', 'split-down')),
     zoom,
-    button(ICONS.close, 'Close pane', 'kill', leafId)
+    wide(separator()),
+    more,
+    separator(),
+    cmd(ICONS.close, 'Close pane', 'kill')
   );
 
-  header.append(title, buttons);
+  if (!follower) header.append(star);
+  header.append(title, attention, buttons);
 
   // Clicking header background (not a button) focuses the pane.
   header.addEventListener('pointerdown', (e) => {
@@ -89,15 +120,19 @@ export function makePaneHeader(
     focus();
   });
 
-  const setFavoriteActive = (active: boolean): void => {
-    nameButton(star, active ? 'Remove from favorites' : 'Add to favorites');
-    star.classList.toggle('pane-btn-star-active', active);
+  return {
+    el: header,
+    setTitle: (value) => {
+      title.textContent = value;
+      title.title = value;
+    },
+    setFavoriteActive: (active) => {
+      nameButton(star, active ? 'Remove from favorites' : 'Add to favorites');
+      star.classList.toggle('pane-btn-star-active', active);
+    },
+    setZoomActive: (active) => {
+      zoom.innerHTML = active ? ICONS.collapse : ICONS.expand;
+      nameButton(zoom, active ? 'Restore pane (Ctrl+B z)' : 'Zoom pane (Ctrl+B z)');
+    }
   };
-
-  const setZoomActive = (active: boolean): void => {
-    zoom.innerHTML = active ? ICONS.collapse : ICONS.expand;
-    nameButton(zoom, active ? 'Restore pane (Ctrl+B z)' : 'Zoom pane (Ctrl+B z)');
-  };
-
-  return { el: header, setFavoriteActive, setZoomActive };
 }

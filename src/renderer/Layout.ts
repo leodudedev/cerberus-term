@@ -12,6 +12,7 @@ interface LeafEntry {
   el: HTMLElement;
   pane: TerminalPane;
   setFavoriteActive: (active: boolean) => void;
+  setTitle: (title: string) => void;
   setZoomActive: (active: boolean) => void;
 }
 
@@ -98,8 +99,7 @@ export class Layout {
       out[id] = cwd;
       entry.setFavoriteActive(isFavorite(cwd));
       if (this.lockedTitles.has(id)) continue; // follower panes keep their title
-      const title = entry.el.querySelector<HTMLElement>('.pane-title');
-      if (title) title.textContent = cwdBasename(cwd);
+      entry.setTitle(cwdBasename(cwd));
     }
     return out;
   }
@@ -302,14 +302,18 @@ export class Layout {
 
   private setZoom(leafId: string | null): void {
     this.zoomedLeafId = leafId;
-    for (const [id, entry] of this.leaves) {
-      const on = id === leafId;
-      entry.el.classList.toggle('zoomed', on);
-      entry.setZoomActive(on);
-    }
+    this.syncZoom();
     // The pane changed size; its ResizeObserver refits, but the ones underneath
     // are now hidden and would come back at the wrong size on unzoom.
     this.refit();
+  }
+
+  private syncZoom(): void {
+    for (const [id, entry] of this.leaves) {
+      const on = id === this.zoomedLeafId;
+      entry.el.classList.toggle('zoomed', on);
+      entry.setZoomActive(on);
+    }
   }
 
   markLeafAttention(leafId: string): void {
@@ -350,7 +354,7 @@ export class Layout {
   private leafEl(id: string): HTMLElement {
     let entry = this.leaves.get(id);
     if (!entry) {
-      const el = document.createElement('div');
+      const el = document.createElement('section');
       el.className = 'pane';
       el.dataset['leafId'] = id;
 
@@ -363,12 +367,17 @@ export class Layout {
         ...(cwd ? { cwd } : {}),
         ...(spec?.attachPaneId ? { attachPaneId: spec.attachPaneId } : {})
       });
-      const favoritesEnabled = !spec?.readOnly;
-      const { el: header, setFavoriteActive: setHeaderFavorite, setZoomActive } = makePaneHeader(
-        id,
-        () => pane.focus(),
-        { favorites: favoritesEnabled }
-      );
+      const follower = spec?.readOnly === true;
+      const {
+        el: header,
+        setTitle: setHeaderTitle,
+        setFavoriteActive: setHeaderFavorite,
+        setZoomActive
+      } = makePaneHeader(id, () => pane.focus(), { follower });
+      const setTitle = (title: string): void => {
+        setHeaderTitle(title);
+        el.setAttribute('aria-label', title);
+      };
       // The star's state is also what the right-click menu offers ("Add to" vs
       // "Remove from"), so keep it here rather than reading it back off the DOM.
       let favorite = false;
@@ -376,9 +385,7 @@ export class Layout {
         favorite = active;
         setHeaderFavorite(active);
       };
-      const titleEl = header.querySelector<HTMLElement>('.pane-title');
-      const initialTitle = spec?.title || (cwd ? cwdBasename(cwd) : '');
-      if (titleEl && initialTitle) titleEl.textContent = initialTitle;
+      setTitle(spec?.title || (cwd ? cwdBasename(cwd) : 'terminal'));
       if (cwd) setFavoriteActive(isFavorite(cwd));
 
       if (spec) {
@@ -396,7 +403,7 @@ export class Layout {
         e.preventDefault();
         openPaneContextMenu(e.clientX, e.clientY, {
           leafId: id,
-          showFavorites: favoritesEnabled,
+          showFavorites: !follower,
           isFavorite: favorite,
           clearScreen: () => pane.clearScreen()
         });
@@ -408,7 +415,7 @@ export class Layout {
         this.applyPaneStates();
         this.onFocusChange(id);
       });
-      entry = { el, pane, setFavoriteActive, setZoomActive };
+      entry = { el, pane, setFavoriteActive, setTitle, setZoomActive };
       this.leaves.set(id, entry);
     }
     return entry.el;

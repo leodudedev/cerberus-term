@@ -1,82 +1,190 @@
-// Right-click menu for a pane's terminal area. Mirrors the pane header
-// buttons (favorites/close) so they're reachable without moving the mouse up
-// to the header, plus a local "Clear Terminal". Favorites/close dispatch the
-// same 'pane-cmd' window event PaneHeader uses, so Workspace.handlePaneCmd
-// stays the one place that actually runs them (including the kill confirm).
+// The two menus of a pane: right-click on its terminal, and "..." in its header.
+// One implementation, because everything hard about a menu (focus, arrows,
+// closing) is the same for both. Commands go out as the 'pane-cmd' event the
+// header buttons use, so Workspace.handlePaneCmd stays the one place that runs
+// them.
 
-function emit(cmd: 'kill' | 'toggle-favorite' | 'open-favorites', leafId: string): void {
-  window.dispatchEvent(new CustomEvent('pane-cmd', { detail: { cmd, leafId } }));
+import { ICONS } from './icons.js';
+import { emitPaneCmd, moreMenuGroups, type PaneCmd } from './pane-menu.js';
+import { IS_MAC } from './shortcuts.js';
+
+interface MenuItem {
+  label: string;
+  icon: string;
+  kbd?: string;
+  run(): void;
 }
 
-export interface PaneContextMenuOptions {
-  leafId: string;
-  // Follower/read-only panes have no live shell to cd, so PaneHeader hides
-  // their star/heart buttons — mirror that here too.
-  showFavorites: boolean;
-  isFavorite: boolean;
-  clearScreen(): void;
+// The Cmd combos test metaKey (Terminal.ts), which off macOS is the Windows key:
+// no hint there rather than a wrong one.
+const mac = (keys: string): { kbd?: string } => (IS_MAC ? { kbd: keys } : {});
+
+const COMMANDS: Partial<Record<PaneCmd, Omit<MenuItem, 'run'>>> = {
+  'split-right': { label: 'Split Right', icon: ICONS.splitRight, ...mac('⌘D') },
+  'split-down': { label: 'Split Down', icon: ICONS.splitDown, ...mac('⇧⌘D') },
+  'open-docs': { label: 'Project Docs', icon: ICONS.doc },
+  'open-favorites': { label: 'Switch to Favorite…', icon: ICONS.favorites },
+  config: { label: 'Project Config', icon: ICONS.config },
+  kill: { label: 'Close Pane', icon: ICONS.close, ...mac('⌘K') }
+};
+
+function command(cmd: PaneCmd, leafId: string): MenuItem {
+  return { label: cmd, icon: '', ...COMMANDS[cmd], run: () => emitPaneCmd(cmd, leafId) };
 }
 
 let closeOpen: (() => void) | null = null;
 
-export function openPaneContextMenu(x: number, y: number, opts: PaneContextMenuOptions): void {
+interface MenuPlacement {
+  name: string;
+  // Given the menu's size, where its top-left corner goes. Clamped to the
+  // window afterwards.
+  at(width: number, height: number): { x: number; y: number };
+  // The button that opened it, if one did: pressing it again closes the menu.
+  trigger?: HTMLElement;
+}
+
+function openMenu(groups: MenuItem[][], { name, at, trigger }: MenuPlacement): void {
   closeOpen?.(); // only one menu open at a time
 
   const menu = document.createElement('div');
   menu.className = 'context-menu';
+  menu.setAttribute('role', 'menu');
+  menu.setAttribute('aria-label', name);
+
+  // Where the focus goes back to: the terminal for a right-click, the button for
+  // "...". An item that moves it elsewhere runs after this, so it wins.
+  const opener = document.activeElement as HTMLElement | null;
 
   const close = (): void => {
     menu.remove();
     document.removeEventListener('pointerdown', onOutside, true);
     document.removeEventListener('keydown', onKey, true);
+    window.removeEventListener('resize', close);
+    trigger?.setAttribute('aria-expanded', 'false');
     closeOpen = null;
+    if (opener?.isConnected) opener.focus({ preventScroll: true });
   };
-  closeOpen = close;
+
+  const items: HTMLButtonElement[] = [];
+  groups.forEach((group, i) => {
+    if (i > 0) {
+      const sep = document.createElement('div');
+      sep.className = 'context-menu-sep';
+      sep.setAttribute('role', 'separator');
+      menu.append(sep);
+    }
+    for (const { label, icon, kbd, run } of group) {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'context-menu-item';
+      b.setAttribute('role', 'menuitem');
+      b.tabIndex = -1;
+      b.innerHTML = icon;
+      b.append(label);
+      if (kbd) {
+        const hint = document.createElement('kbd');
+        hint.textContent = kbd;
+        b.append(hint);
+      }
+      b.addEventListener('click', () => {
+        close();
+        run();
+      });
+      // One highlighted row, not one for the pointer and one for the arrows.
+      b.addEventListener('pointermove', () => {
+        if (document.activeElement !== b) b.focus({ preventScroll: true });
+      });
+      items.push(b);
+      menu.append(b);
+    }
+  });
 
   const onOutside = (e: PointerEvent): void => {
-    if (!menu.contains(e.target as Node)) close();
+    const target = e.target as Node;
+    if (menu.contains(target) || trigger?.contains(target)) return;
+    close();
   };
+
+  // On the document, not on the menu: while it's up no key belongs to anything
+  // else, wherever the focus is. Enter and Space are left to the browser, which
+  // turns them into a click on the focused item.
   const onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') close();
-  };
-
-  const item = (label: string, onClick: () => void): HTMLButtonElement => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'context-menu-item';
-    b.textContent = label;
-    b.addEventListener('click', () => {
-      onClick();
+    e.stopPropagation();
+    const at = items.indexOf(document.activeElement as HTMLButtonElement);
+    const to = (i: number): void => {
+      e.preventDefault();
+      items[(i + items.length) % items.length]?.focus();
+    };
+    if (e.key === 'ArrowDown') to(at + 1);
+    else if (e.key === 'ArrowUp') to(at < 0 ? -1 : at - 1);
+    else if (e.key === 'Home') to(0);
+    else if (e.key === 'End') to(-1);
+    else if (e.key === 'Escape' || e.key === 'Tab') {
+      e.preventDefault();
       close();
-    });
-    return b;
+    }
   };
-  const sep = (): HTMLElement => {
-    const d = document.createElement('div');
-    d.className = 'context-menu-sep';
-    return d;
-  };
-
-  menu.append(item('Clear Terminal', opts.clearScreen));
-
-  if (opts.showFavorites) {
-    menu.append(
-      sep(),
-      item(opts.isFavorite ? 'Remove from Favorites' : 'Add to Favorites', () =>
-        emit('toggle-favorite', opts.leafId)
-      ),
-      item('Switch to Favorite…', () => emit('open-favorites', opts.leafId))
-    );
-  }
-
-  menu.append(sep(), item('Close Pane', () => emit('kill', opts.leafId)));
 
   document.body.append(menu);
-  // Clamp inside the viewport so a right-click near an edge doesn't spill off-screen.
   const r = menu.getBoundingClientRect();
+  const { x, y } = at(r.width, r.height);
   menu.style.left = `${Math.max(4, Math.min(x, window.innerWidth - r.width - 4))}px`;
   menu.style.top = `${Math.max(4, Math.min(y, window.innerHeight - r.height - 4))}px`;
 
   document.addEventListener('pointerdown', onOutside, true);
   document.addEventListener('keydown', onKey, true);
+  // Fixed coordinates: after a resize it would hang over some other pane.
+  window.addEventListener('resize', close);
+  trigger?.setAttribute('aria-expanded', 'true');
+  closeOpen = close;
+  items[0]?.focus({ preventScroll: true });
+}
+
+export interface PaneContextMenuOptions {
+  leafId: string;
+  // Follower/read-only panes have no live shell to cd, so the header hides
+  // their star, and this menu their favorites.
+  showFavorites: boolean;
+  isFavorite: boolean;
+  clearScreen(): void;
+}
+
+export function openPaneContextMenu(x: number, y: number, opts: PaneContextMenuOptions): void {
+  const { leafId, showFavorites, isFavorite, clearScreen } = opts;
+  const favorites: MenuItem[] = [
+    {
+      label: isFavorite ? 'Remove from Favorites' : 'Add to Favorites',
+      icon: ICONS.star,
+      run: () => emitPaneCmd('toggle-favorite', leafId)
+    },
+    command('open-favorites', leafId)
+  ];
+  openMenu(
+    [
+      [{ label: 'Clear Terminal', icon: ICONS.clear, run: clearScreen }],
+      ...(showFavorites ? [favorites] : []),
+      [command('kill', leafId)]
+    ],
+    { name: 'Pane', at: () => ({ x, y }) }
+  );
+}
+
+export interface PaneMoreMenuOptions {
+  leafId: string;
+  headerWidth: number;
+  follower: boolean;
+}
+
+export function openPaneMoreMenu(trigger: HTMLElement, opts: PaneMoreMenuOptions): void {
+  if (trigger.getAttribute('aria-expanded') === 'true') {
+    closeOpen?.();
+    return;
+  }
+  const groups = moreMenuGroups(opts).map((g) => g.map((cmd) => command(cmd, opts.leafId)));
+  const r = trigger.getBoundingClientRect();
+  openMenu(groups, {
+    name: 'More actions',
+    at: (width) => ({ x: r.right - width, y: r.bottom + 3 }),
+    trigger
+  });
 }
