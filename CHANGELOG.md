@@ -8,6 +8,41 @@ pre-1.0 minor bumps can still change behaviour.
 Installers for each version are on the
 [releases page](https://github.com/leodudedev/cerberus-term/releases).
 
+## [0.24.0] — 2026-12-31
+
+### Added
+
+- **Cerberus tells you when there's a new version, and on a Mac installs it for
+  you.** It looks shortly after launch and once a week while it stays open; you
+  can update, put it off, or skip that version. On an Apple Silicon Mac with the
+  app in `/Applications`, **Update** downloads and verifies the release while
+  your sessions keep running, then asks before restarting. The restart stops
+  whatever runs in your panes; tabs and folders come back. If the install fails,
+  the version you had is put back. On Windows and Linux the prompt opens the
+  download page instead.
+- **Check for Updates… in the menu**, to look whenever you like. The check asks
+  GitHub for the latest release and sends nothing about you or your machine;
+  turn the automatic one off with **Check for updates automatically** in
+  Settings.
+
+Versions before this one can't update themselves, so getting here still takes
+the install command or a download.
+
+### Fixed
+
+- **A folder that isn't there yet at launch is no longer forgotten.** If a pane
+  was in a folder on an external or network disk that hadn't mounted yet after a
+  reboot, it opened in your home folder and home was saved in its place. The
+  pane still opens in home, but the original folder is remembered and used the
+  next time it's available, unless you `cd` somewhere else first.
+- **Panes no longer go blank with many tabs open.** Past a certain number of
+  panes some stayed empty for a few seconds, then fell back to slower drawing.
+  Only the panes on screen use the graphics card now.
+- **A failed install can't leave you without the app.** On macOS the install
+  command removed the old version before putting the new one in place. The new
+  one is now fully prepared first, and the old one is restored if anything goes
+  wrong.
+
 ## [0.23.2] — 2026-12-31
 
 ### Fixed
