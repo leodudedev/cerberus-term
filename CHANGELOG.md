@@ -8,6 +8,15 @@ pre-1.0 minor bumps can still change behaviour.
 Installers for each version are on the
 [releases page](https://github.com/leodudedev/cerberus-term/releases).
 
+## [0.26.0] — 2026-12-31
+
+### Changed
+
+- **The favorites list and the project config have their own buttons again.**
+  They sit in the pane header where the `…` was, one click away instead of two:
+  a menu with only two entries wasn't earning its place. On a narrow pane `…` is
+  still there, holding these two along with documents and splits.
+
 ## [0.25.0] — 2026-12-31
 
 ### Added
