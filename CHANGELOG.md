@@ -8,6 +8,17 @@ pre-1.0 minor bumps can still change behaviour.
 Installers for each version are on the
 [releases page](https://github.com/leodudedev/cerberus-term/releases).
 
+## [0.23.2] — 2026-12-31
+
+### Fixed
+
+- **Panes reopen in the folders you left them in.** Tabs and splits came back
+  after quitting or restarting your computer, but the panes could all land in
+  your home folder. Each pane now keeps its last known folder even when it
+  can't be read at the moment of quitting. Paths already lost can't be
+  recovered: `cd` back once and they stick from then on. Only folders are
+  restored — programs that were running need to be started again.
+
 ## [0.23.1] — 2026-12-12
 
 ### Fixed
