@@ -26,6 +26,12 @@ function inTextField(e: KeyboardEvent): boolean {
   return editable && !t.closest('.xterm');
 }
 
+// With a dialog or a menu up, the keys are its own. The leader would act on a
+// pane behind it, and a split or a focus move would take the focus out with it.
+function overlayOpen(): boolean {
+  return document.querySelector('.config-overlay, .context-menu') !== null;
+}
+
 // Map a command key (while pending) to an action. Returns null to cancel.
 function resolve(e: KeyboardEvent): CerberusAction | null | undefined {
   const k = e.key;
@@ -70,7 +76,7 @@ export function installKeymap(): void {
   window.addEventListener(
     'keydown',
     (e) => {
-      if (inTextField(e)) {
+      if (inTextField(e) || overlayOpen()) {
         clearPending();
         return;
       }
