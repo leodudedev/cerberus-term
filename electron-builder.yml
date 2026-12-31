@@ -53,6 +53,13 @@ mac:
     - dmg
     - zip
   category: public.app-category.developer-tools
+  # The in-app updater runs the installer it was shipped with, never one fetched
+  # at runtime. On top of the extraResources above, macOS only.
+  extraResources:
+    - from: install.sh
+      to: updater/install.sh
+    - from: resources/updater
+      to: updater
   artifactName: ${productName}-mac-${arch}.${ext}
 
 win:
