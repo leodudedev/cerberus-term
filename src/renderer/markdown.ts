@@ -129,13 +129,24 @@ export async function renderMermaid(container: HTMLElement, dark: boolean): Prom
     return;
   }
 
+  // Mermaid parses these to derive others, so it needs the values and not var().
+  const css = getComputedStyle(document.documentElement);
+  const token = (name: string): string => css.getPropertyValue(name).trim();
+
   mermaid.initialize({
     startOnLoad: false,
     // 'strict' keeps mermaid's own sanitizer on: the diagram source is part of
     // the untrusted document.
     securityLevel: 'strict',
     theme: dark ? 'dark' : 'default',
-    fontFamily: 'Geist, system-ui, sans-serif'
+    fontFamily: 'Geist, system-ui, sans-serif',
+    themeVariables: {
+      mainBkg: token('--panel'),
+      nodeBorder: token('--muted'),
+      nodeTextColor: token('--text-strong'),
+      lineColor: token('--muted'),
+      arrowheadColor: token('--muted')
+    }
   });
 
   let seq = 0;
