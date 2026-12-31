@@ -524,7 +524,9 @@ body {
   display: flex;
   align-items: center;
   flex: 0 0 32px;
-  padding: 0 4px;
+  /* 1px on top makes the free height odd, like the buttons: they'd sit on half a
+     pixel otherwise. */
+  padding: 1px 4px 0;
   background: var(--header);
   container: pane-header / inline-size;
   user-select: none;
@@ -534,6 +536,20 @@ body {
   position: absolute;
   inset: 0 0 auto;
   height: 3px;
+}
+/* The bar is part of the header's height: centred on all of it, a button's
+   background would touch the bar and leave a gap below. */
+.pane.focused .pane-header,
+.pane.attention .pane-header {
+  padding-top: 3px;
+}
+.pane-header .pane-btn {
+  width: 27px;
+  height: 23px;
+}
+.pane-header .pane-btn .icon {
+  width: 17px;
+  height: 17px;
 }
 .pane.focused .pane-header {
   background: var(--header-focus);
@@ -578,7 +594,7 @@ body {
   align-items: center;
   gap: 6px;
   flex: none;
-  height: 20px;
+  height: 21px;
   margin-left: 6px;
   padding: 0 9px 0 6px;
   border-radius: 3px;
@@ -600,7 +616,7 @@ body {
   align-items: center;
   gap: 6px;
   flex: none;
-  height: 20px;
+  height: 21px;
   margin-left: 8px;
   padding: 0 8px 0 5px;
   border: 1px solid currentColor;
@@ -626,7 +642,7 @@ body {
 }
 .pane-sep {
   width: 1px;
-  height: 16px;
+  height: 15px;
   margin: 0 5px;
   background: color-mix(in srgb, var(--icon) 34%, transparent);
 }
