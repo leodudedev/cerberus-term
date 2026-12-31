@@ -5,7 +5,7 @@ import { openFavoritesOverlay } from './FavoritesOverlay.js';
 import { openDocsDropdown } from './DocsDropdown.js';
 import { openMarkdownViewer } from './MarkdownViewer.js';
 import type { DocEntry } from '../core/docs-bridge.js';
-import { iconButton, ICONS } from './icons.js';
+import { iconButton, iconEl, ICONS } from './icons.js';
 import { makeMuteToggle } from './MuteToggle.js';
 import { openShortcutsOverlay } from './ShortcutsOverlay.js';
 import { IS_MAC } from './shortcuts.js';
@@ -17,6 +17,7 @@ import {
   leaves,
   setRatio,
   resizeNearest,
+  hasWaitingLeaf,
   type Dir,
   type PaneNode
 } from './pane-tree.js';
@@ -44,11 +45,8 @@ interface Tab {
   layout: Layout;
   container: HTMLElement;
   savedCwds: Record<string, string>;
-  // User-set label; when unset the tab shows a positional "Terminale N".
+  // User-set label; when unset the tab shows a positional "Terminal N".
   customTitle?: string;
-  // A pane in this (inactive) tab is asking for a permission. Drives the tab
-  // chip's attention blink; cleared when the tab is activated.
-  attention?: boolean;
 }
 
 const TAB_DRAG_THRESHOLD = 4; // px before a press becomes a drag
@@ -106,10 +104,12 @@ export class Workspace {
     // re-render can't tear it down mid-flight.
     this.tabBarEl = document.createElement('div');
     this.tabBarEl.className = 'tabbar-tabs';
+    this.tabBarEl.setAttribute('role', 'tablist');
+    this.tabBarEl.setAttribute('aria-label', 'Tabs');
 
-    // "New tab" sits with the actions, not at the end of the chip strip: past
-    // ~8 tabs the strip scrolls, and a + that scrolls out of reach is a + you
-    // can't click. Built once for the same reason as the mute toggle.
+    // "New tab" follows the last chip but isn't inside the strip: once the strip
+    // scrolls, a + that scrolls out of reach is a + you can't click. Built once
+    // for the same reason as the mute toggle.
     const add = iconButton('tab-new', ICONS.plus, `New tab (${IS_MAC ? 'Cmd' : 'Ctrl'}+T)`);
     add.addEventListener('click', () => this.newTab());
 
@@ -124,7 +124,7 @@ export class Workspace {
 
     const actions = document.createElement('div');
     actions.className = 'tabbar-actions';
-    actions.append(add, help, makeMuteToggle());
+    actions.append(makeMuteToggle(), help);
 
     // A trackpad swipes the strip horizontally on its own; a plain mouse wheel
     // only reports deltaY, which would otherwise do nothing here.
@@ -146,6 +146,7 @@ export class Workspace {
 
     // Chip reordering. Listeners live on the strip (never re-rendered) so a
     // renderTabBar mid-drag can't orphan them.
+    this.tabBarEl.addEventListener('keydown', (e) => this.onTabKey(e));
     this.tabBarEl.addEventListener('pointermove', (e) => this.onTabPointerMove(e));
     this.tabBarEl.addEventListener('pointerup', (e) => this.onTabPointerEnd(e, true));
     this.tabBarEl.addEventListener('pointercancel', (e) => this.onTabPointerEnd(e, false));
@@ -153,7 +154,7 @@ export class Workspace {
     // pointerup on a normal drop, by which point the drag is already over.
     this.tabBarEl.addEventListener('lostpointercapture', (e) => this.onTabPointerEnd(e, false));
 
-    bar.append(this.tabBarEl, actions);
+    bar.append(this.tabBarEl, add, actions);
 
     this.viewport = document.createElement('div');
     this.viewport.className = 'tabs-viewport';
@@ -223,6 +224,8 @@ export class Workspace {
     const id = saved?.id ?? genTabId();
     const container = document.createElement('div');
     container.className = 'tab-container';
+    container.id = `${id}-panel`;
+    container.setAttribute('role', 'tabpanel');
     this.viewport.append(container);
 
     const savedCwds = saved?.cwds ?? {};
@@ -236,6 +239,7 @@ export class Workspace {
           t.focusedLeafId = leafId;
           // Focusing a pane clears its pending-permission highlight.
           t.layout.clearLeafAttention(leafId);
+          this.syncTabAttention();
         }
       },
       (splitId, ratio) => {
@@ -308,22 +312,21 @@ export class Workspace {
     }
     this.renderTabBar();
     this.schedulePersist();
+    // The chip that held the focus is gone with its tab. Left on the body, the
+    // next keystrokes would go nowhere.
+    if (document.activeElement === document.body) this.focusActive();
   }
 
   selectTab(id: string): void {
     if (id === this.activeId || !this.byId(id)) return;
     this.activeId = id;
-    // Viewing the tab clears its chip blink; per-pane borders stay until each
-    // pane is focused.
-    const t = this.byId(id);
-    if (t) t.attention = false;
     this.showActive();
     this.renderTabBar();
     this.schedulePersist();
   }
 
-  // Daemon fork: a pane (by paneId) is asking for a permission. Flash it, and
-  // blink its tab chip when that tab isn't the one on screen.
+  // Daemon fork: a pane (by paneId) is asking for a permission. Mark it, and its
+  // tab with it.
   async markPaneAttention(paneId: string): Promise<void> {
     for (const t of this.tabs) {
       const leafId = await t.layout.leafForPaneId(paneId);
@@ -331,11 +334,26 @@ export class Workspace {
       const isActiveFocused = t.id === this.activeId && t.focusedLeafId === leafId;
       if (isActiveFocused) return; // you're already looking at it
       t.layout.markLeafAttention(leafId);
-      if (t.id !== this.activeId) {
-        t.attention = true;
-        this.renderTabBar();
-      }
+      this.syncTabAttention();
       return;
+    }
+  }
+
+  // Updates the chips in place: attention comes and goes on its own, and a
+  // re-render would take a rename in progress or the keyboard focus with it.
+  private syncTabAttention(): void {
+    for (const chip of this.tabBarEl.querySelectorAll<HTMLElement>('.tab-chip')) {
+      const t = this.byId(chip.dataset['tabId'] ?? '');
+      if (!t) continue;
+      const waiting = hasWaitingLeaf(t.root, t.layout.waitingLeaves);
+      chip.classList.toggle('attention', waiting);
+      // Spelled out: a tab's name is otherwise read from its content, which has
+      // a "Close" button in it.
+      const label = this.titleOf(t, this.tabs.indexOf(t));
+      chip.setAttribute('aria-label', waiting ? `${label}, waiting for permission` : label);
+      const shown = chip.querySelector('.attention-icon');
+      if (!waiting) shown?.remove();
+      else if (!shown) chip.lastElementChild?.before(iconEl(ICONS.waiting));
     }
   }
 
@@ -389,23 +407,28 @@ export class Workspace {
   }
 
   private titleOf(t: Tab, index: number): string {
-    return t.customTitle || `Terminale ${index + 1}`;
+    return t.customTitle || `Terminal ${index + 1}`;
   }
 
   private renderTabBar(): void {
     // Chips are mid-drag (transforms, indicator): endTabDrag re-renders once
     // it's over, which also picks up whatever changed in the meantime.
     if (this.tabDrag?.active) return;
+    const focusedId = this.focusedChip()?.dataset['tabId'];
     this.tabBarEl.replaceChildren();
     let activeChip: HTMLElement | null = null;
 
     this.tabs.forEach((t, index) => {
+      const active = t.id === this.activeId;
       const chip = document.createElement('div');
-      chip.className =
-        'tab-chip' +
-        (t.id === this.activeId ? ' active' : '') +
-        (t.attention ? ' attention' : '');
-      if (t.id === this.activeId) activeChip = chip;
+      chip.className = 'tab-chip' + (active ? ' active' : '');
+      chip.dataset['tabId'] = t.id;
+      chip.setAttribute('role', 'tab');
+      chip.setAttribute('aria-selected', String(active));
+      chip.setAttribute('aria-controls', t.container.id);
+      // One stop for the whole strip; the arrows move inside it.
+      chip.tabIndex = active ? 0 : -1;
+      if (active) activeChip = chip;
 
       const label = this.titleOf(t, index);
       const title = document.createElement('span');
@@ -415,19 +438,27 @@ export class Workspace {
       // Double-click a tab to rename it (empty resets to the default label).
       title.addEventListener('dblclick', (e) => {
         e.stopPropagation();
-        this.startRename(chip, t, label);
+        this.startRename(title, t, label);
       });
 
       const close = iconButton('tab-chip-close', ICONS.close, 'Close tab');
       // Fourteen buttons called "Close tab" are one button to a screen reader.
       close.setAttribute('aria-label', `Close ${label}`);
       close.addEventListener('pointerdown', (e) => e.stopPropagation());
+      // Pressing it must not blur a rename in progress: committing re-renders
+      // the strip, and the button would be gone before the click lands.
+      close.addEventListener('mousedown', (e) => e.preventDefault());
       close.addEventListener('click', (e) => {
         e.stopPropagation();
         this.closeTab(t.id);
       });
 
       chip.append(title, close);
+      // A chip is focusable, but for the keyboard: a press selects the tab, which
+      // puts the focus in its terminal, and it has to stay there.
+      chip.addEventListener('mousedown', (e) => {
+        if (!(e.target as HTMLElement).closest('input')) e.preventDefault();
+      });
       chip.addEventListener('pointerdown', (e) => {
         if (e.button !== 0 || chip.querySelector('input')) return;
         this.selectTab(t.id);
@@ -450,9 +481,57 @@ export class Workspace {
       this.tabBarEl.append(chip);
     });
 
+    this.syncTabAttention();
+    if (focusedId) this.chipOf(focusedId)?.focus({ preventScroll: true });
     this.syncTabOverflow();
     // Cmd+1..9 and Ctrl+Tab can land on a chip that's scrolled out of sight.
     (activeChip as HTMLElement | null)?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  // ---- tab strip keyboard -------------------------------------------------
+
+  private focusedChip(): HTMLElement | null {
+    const el = document.activeElement;
+    return el instanceof HTMLElement && el.matches('.tab-chip') ? el : null;
+  }
+
+  private chipOf(id: string): HTMLElement | null {
+    return this.tabBarEl.querySelector(`.tab-chip[data-tab-id="${CSS.escape(id)}"]`);
+  }
+
+  // Arrows only move the focus; Enter or Space selects. Selecting on every arrow
+  // would hand the focus to that tab's terminal, and the next arrow to its pty.
+  private onTabKey(e: KeyboardEvent): void {
+    const chip = this.focusedChip();
+    if (!chip || e.target !== chip) return; // the close button, or a rename
+    if (e.metaKey || e.ctrlKey || e.altKey) return;
+    const chips = [...this.tabBarEl.querySelectorAll<HTMLElement>('.tab-chip')];
+    const at = chips.indexOf(chip);
+    let to: number;
+    if (e.key === 'ArrowRight') to = (at + 1) % chips.length;
+    else if (e.key === 'ArrowLeft') to = (at - 1 + chips.length) % chips.length;
+    else if (e.key === 'Home') to = 0;
+    else if (e.key === 'End') to = chips.length - 1;
+    else if (e.key === 'Enter' || e.key === ' ') {
+      // Before the focus moves: what follows this keydown would land in the pty.
+      e.preventDefault();
+      const id = chip.dataset['tabId'] ?? '';
+      // Selecting re-renders the strip, which would put the focus back on the
+      // chip and away from the terminal.
+      chip.blur();
+      if (id === this.activeId) this.focusActive();
+      else this.selectTab(id);
+      return;
+    } else return;
+    e.preventDefault();
+    chips.forEach((c, i) => (c.tabIndex = i === to ? 0 : -1));
+    chips[to]?.focus({ preventScroll: true });
+    chips[to]?.scrollIntoView({ block: 'nearest', inline: 'nearest' });
+  }
+
+  private focusActive(): void {
+    const t = this.active();
+    t?.layout.focusLeaf(t.focusedLeafId);
   }
 
   // ---- tab drag-to-reorder ------------------------------------------------
@@ -605,9 +684,10 @@ export class Workspace {
 
   // Inline rename: swap the label for a text input over the chip. Enter/blur
   // commits (empty clears the custom name -> default label), Escape cancels.
-  private startRename(chip: HTMLElement, t: Tab, current: string): void {
+  private startRename(title: HTMLElement, t: Tab, current: string): void {
     const input = document.createElement('input');
     input.className = 'tab-chip-input';
+    input.setAttribute('aria-label', 'Rename tab');
     input.value = t.customTitle ?? '';
     input.placeholder = current;
     input.addEventListener('pointerdown', (e) => e.stopPropagation());
@@ -627,14 +707,16 @@ export class Workspace {
       if (e.key === 'Enter') {
         e.preventDefault();
         commit(true);
+        this.focusActive();
       } else if (e.key === 'Escape') {
         e.preventDefault();
         commit(false);
+        this.focusActive();
       }
     });
     input.addEventListener('blur', () => commit(true));
 
-    chip.replaceChildren(input);
+    title.replaceWith(input);
     input.focus();
     input.select();
   }
@@ -653,6 +735,7 @@ export class Workspace {
     t.layout.render(t.root);
     t.focusedLeafId = nextFocus;
     if (t.id === this.activeId) t.layout.focusLeaf(nextFocus);
+    this.syncTabAttention(); // a waiting pane may have been the one closed
     this.schedulePersist();
   }
 

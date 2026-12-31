@@ -70,6 +70,10 @@ export class Layout {
   // closed, never because its tab was looked at.
   private readonly waiting = new Set<string>();
 
+  get waitingLeaves(): ReadonlySet<string> {
+    return this.waiting;
+  }
+
   constructor(
     private readonly container: HTMLElement,
     private readonly onFocusChange: (leafId: string) => void,

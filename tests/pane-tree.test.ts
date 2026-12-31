@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import {
   firstLeaf,
+  hasWaitingLeaf,
   killLeaf,
   leaves,
   newLeaf,
@@ -155,5 +156,30 @@ describe('firstLeaf / leaves', () => {
     const { root: r1, newLeafId: b } = splitLeaf(a, a.id, 'row');
     const { root: r2, newLeafId: c } = splitLeaf(r1, a.id, 'column');
     expect(ids(r2)).toEqual([a.id, c, b]);
+  });
+});
+
+describe('hasWaitingLeaf', () => {
+  const a = newLeaf();
+  const { root: ab, newLeafId: b } = splitLeaf(a, a.id, 'row');
+  const { root, newLeafId: c } = splitLeaf(ab, b, 'column');
+
+  it('is true while any pane of the tab waits, however deep', () => {
+    expect(hasWaitingLeaf(root, new Set())).toBe(false);
+    expect(hasWaitingLeaf(root, new Set([c]))).toBe(true);
+    expect(hasWaitingLeaf(root, new Set([a.id, c]))).toBe(true);
+  });
+
+  it('stays true until the last waiting pane is dealt with', () => {
+    const waiting = new Set([a.id, c]);
+    waiting.delete(a.id);
+    expect(hasWaitingLeaf(root, waiting)).toBe(true);
+    waiting.delete(c);
+    expect(hasWaitingLeaf(root, waiting)).toBe(false);
+  });
+
+  it('ignores panes of other tabs, and one that was closed', () => {
+    expect(hasWaitingLeaf(root, new Set(['elsewhere']))).toBe(false);
+    expect(hasWaitingLeaf(killLeaf(root, c)!, new Set([c]))).toBe(false);
   });
 });

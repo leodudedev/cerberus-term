@@ -118,3 +118,10 @@ export function firstLeaf(node: PaneNode): LeafNode {
 export function leaves(node: PaneNode): LeafNode[] {
   return node.type === 'leaf' ? [node] : [...leaves(node.a), ...leaves(node.b)];
 }
+
+// A tab is waiting as long as any of its panes is. Read off the tree each time
+// instead of kept on the tab: a flag of its own has to be cleared by hand, and
+// clearing it on selection hid the prompts of every pane but the focused one.
+export function hasWaitingLeaf(root: PaneNode, waiting: ReadonlySet<string>): boolean {
+  return leaves(root).some((l) => waiting.has(l.id));
+}
