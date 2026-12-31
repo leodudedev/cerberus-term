@@ -13,6 +13,7 @@ const state = vi.hoisted(() => ({
 }));
 
 vi.mock('electron', () => ({
+  app: { getVersion: () => '1.2.3' },
   ipcMain: {
     handle: (channel: string, fn: (...args: unknown[]) => unknown) =>
       state.handlers.set(channel, fn),

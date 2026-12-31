@@ -1,4 +1,4 @@
-import { ipcMain, type BrowserWindow } from 'electron';
+import { app, ipcMain, type BrowserWindow } from 'electron';
 import { spawn as ptySpawn, type IPty } from 'node-pty';
 import { randomUUID } from 'node:crypto';
 import { readlinkSync, realpathSync, existsSync } from 'node:fs';
@@ -106,13 +106,32 @@ const PRIVATE_ENV = new Set([
   'CERBERUS_ENV_FILE'
 ]);
 
+// How a terminal introduces itself to what runs in it. Launched from another one
+// (`open -a Cerberus` hands its environment on), the app inherits that one's
+// answers, and programs in a pane act on them: Claude Code took a pane for
+// Terminal.app and had macOS ask for permission to control it.
+const HOST_TERMINAL_ENV = new Set([
+  'TERM_PROGRAM',
+  'TERM_PROGRAM_VERSION',
+  'TERM_SESSION_ID',
+  'LC_TERMINAL',
+  'LC_TERMINAL_VERSION',
+  'ITERM_SESSION_ID',
+  'ITERM_PROFILE'
+]);
+
 // node-pty wants a fully-defined string env; drop undefined values.
 function cleanEnv(extra?: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) {
-    if (v !== undefined && !PRIVATE_ENV.has(k)) out[k] = v;
+    if (v !== undefined && !PRIVATE_ENV.has(k) && !HOST_TERMINAL_ENV.has(k)) out[k] = v;
   }
-  return { ...out, ...(extra ?? {}) };
+  return {
+    ...out,
+    TERM_PROGRAM: 'Cerberus',
+    TERM_PROGRAM_VERSION: app.getVersion(),
+    ...(extra ?? {})
+  };
 }
 
 // Live cwd of a pty's shell process, undefined when it can't be read. Windows
