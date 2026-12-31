@@ -3,6 +3,18 @@
    and --pane-waiting here: the strip a terminal can't fill with whole cells is
    painted by the pane, and any difference shows up as a frame around it. */
 
+/* Bundled: the CSP allows no font host, and the chrome has to look the same
+   offline. One variable file covers the three weights in use. Licence next to
+   it; the terminals keep their own monospace stack (Terminal.ts). */
+@font-face {
+  font-family: 'Geist';
+  src: url('./fonts/geist-variable.woff2') format('woff2');
+  font-weight: 100 900;
+  font-style: normal;
+  /* local file, so the wait is a frame or two: better than a visible swap */
+  font-display: block;
+}
+
 /* ---- tokens ------------------------------------------------------------- */
 /* Default = dark; applyPref() stamps data-theme on <html>. */
 :root,
