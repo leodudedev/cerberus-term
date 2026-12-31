@@ -1116,6 +1116,7 @@ select.settings-input {
   overflow-wrap: anywhere;
 }
 .settings-hook-state {
+  grid-column: 1;
   display: inline-flex;
   align-items: center;
   gap: 5px;
