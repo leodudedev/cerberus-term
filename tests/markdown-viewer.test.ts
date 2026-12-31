@@ -11,6 +11,7 @@ vi.mock('../src/renderer/Terminal.js', () => ({
     focus: terminals.focus,
     onFocus() {},
     setReadOnly() {},
+    setState() {},
     dispose: terminals.dispose,
     refit() {}
   })

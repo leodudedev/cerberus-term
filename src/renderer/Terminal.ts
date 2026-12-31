@@ -3,7 +3,13 @@ import { FitAddon } from '@xterm/addon-fit';
 import { WebglAddon } from '@xterm/addon-webgl';
 import { SearchAddon } from '@xterm/addon-search';
 import '@xterm/xterm/css/xterm.css';
-import { currentTheme, searchDecorations, xtermTheme, type Theme } from './themes.js';
+import {
+  currentTheme,
+  searchDecorations,
+  xtermTheme,
+  type PaneState,
+  type Theme
+} from './themes.js';
 
 // Scrollback search, as the find bar needs it. Deliberately narrower than the
 // addon's own surface: the overlay shouldn't have to know about decorations or
@@ -36,6 +42,9 @@ export interface TerminalPane {
   focus(): void;
   onFocus(cb: () => void): void;
   setReadOnly(v: boolean): void;
+  // Recolours the terminal for what the pane is doing. Cheap to call with the
+  // state it already has.
+  setState(state: PaneState): void;
   // Edit menu clipboard. copySelection() reports false when there's nothing
   // selected, so the caller can fall back to Chromium's native handler.
   copySelection(): boolean;
@@ -146,9 +155,17 @@ export function createTerminalPane(el: HTMLElement, init: PaneInit = {}): Termin
     }
   };
 
-  const onTheme = (e: Event): void => {
-    term.options.theme = xtermTheme((e as CustomEvent<Theme>).detail);
+  // Assigning the theme repaints the whole terminal, so it happens only when the
+  // colours really change: focus is re-applied to every pane on every render.
+  let state: PaneState = 'idle';
+  let theme = currentTheme();
+  const applyTheme = (nextTheme: Theme, nextState: PaneState): void => {
+    if (nextTheme === theme && nextState === state) return;
+    theme = nextTheme;
+    state = nextState;
+    term.options.theme = xtermTheme(theme, state);
   };
+  const onTheme = (e: Event): void => applyTheme((e as CustomEvent<Theme>).detail, state);
   window.addEventListener('theme-change', onTheme);
 
   let paneId: string | null = null;
@@ -332,6 +349,7 @@ export function createTerminalPane(el: HTMLElement, init: PaneInit = {}): Termin
     setReadOnly: (v) => {
       readOnly = v;
     },
+    setState: (next) => applyTheme(theme, next),
     // Writing the clipboard is allowed for the focused document without a
     // permission prompt; reading isn't, which is why main hands us the text.
     copySelection: () => {

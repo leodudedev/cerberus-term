@@ -5,6 +5,7 @@ import { openSearchOverlay } from './SearchOverlay.js';
 import { viewerFor } from './MarkdownViewer.js';
 import { openPaneContextMenu } from './PaneContextMenu.js';
 import { isFavorite } from './favorites.js';
+import { paneState } from './themes.js';
 import type { PaneNode } from './pane-tree.js';
 
 interface LeafEntry {
@@ -64,6 +65,9 @@ export class Layout {
   // Leaf currently blown up to the whole tab, or null. Per-Layout, so zoom is
   // per-tab and every other tab keeps its own state.
   private zoomedLeafId: string | null = null;
+  // Leaves asking for a permission. A leaf leaves the set when it's focused or
+  // closed, never because its tab was looked at.
+  private readonly waiting = new Set<string>();
 
   constructor(
     private readonly container: HTMLElement,
@@ -117,9 +121,10 @@ export class Layout {
         entry.el.remove();
         this.lockedTitles.delete(id);
         this.paneSpecs.delete(id);
+        this.waiting.delete(id);
       }
     }
-    // Zoomed pane closed (its own ✕, or a kill from the keymap): nothing is
+    // Zoomed pane closed (its own button, or a kill from the keymap): nothing is
     // lifted any more, and a stale id would swallow the next toggle.
     if (this.zoomedLeafId && !present.has(this.zoomedLeafId)) this.setZoom(null);
 
@@ -132,7 +137,7 @@ export class Layout {
     // Root fills the container regardless of any stale flex from prior layouts.
     sizeChild(newRoot, 1);
     this.container.replaceChildren(newRoot);
-    this.applyFocusStyles();
+    this.applyPaneStates();
   }
 
   paneIdOf(leafId: string): Promise<string> | null {
@@ -266,7 +271,7 @@ export class Layout {
     if (!this.leaves.has(leafId)) return;
     this.focusedLeafId = leafId;
     this.leaves.get(leafId)?.pane.focus();
-    this.applyFocusStyles();
+    this.applyPaneStates();
   }
 
   // Reverse lookup paneId -> leafId. paneId is async (resolved once at spawn);
@@ -308,11 +313,13 @@ export class Layout {
   }
 
   markLeafAttention(leafId: string): void {
-    this.leaves.get(leafId)?.el.classList.add('attention');
+    if (!this.leaves.has(leafId)) return;
+    this.waiting.add(leafId);
+    this.applyPaneStates();
   }
 
   clearLeafAttention(leafId: string): void {
-    this.leaves.get(leafId)?.el.classList.remove('attention');
+    if (this.waiting.delete(leafId)) this.applyPaneStates();
   }
 
   private build(node: PaneNode): HTMLElement {
@@ -398,7 +405,7 @@ export class Layout {
       el.append(header, body);
       pane.onFocus(() => {
         this.focusedLeafId = id;
-        this.applyFocusStyles();
+        this.applyPaneStates();
         this.onFocusChange(id);
       });
       entry = { el, pane, setFavoriteActive, setZoomActive };
@@ -407,9 +414,15 @@ export class Layout {
     return entry.el;
   }
 
-  private applyFocusStyles(): void {
+  // Focus and attention, on the DOM and on the terminal together: the two paint
+  // adjacent pixels of the same surface.
+  private applyPaneStates(): void {
     for (const [id, entry] of this.leaves) {
-      entry.el.classList.toggle('focused', id === this.focusedLeafId);
+      const focused = id === this.focusedLeafId;
+      const waiting = this.waiting.has(id);
+      entry.el.classList.toggle('focused', focused);
+      entry.el.classList.toggle('attention', waiting);
+      entry.pane.setState(paneState(focused, waiting));
     }
   }
 }
