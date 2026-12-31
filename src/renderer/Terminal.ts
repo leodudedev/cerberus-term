@@ -11,6 +11,14 @@ import {
   type Theme
 } from './themes.js';
 
+const PTY_RESIZE_DELAY = 80; // ms without a size change before telling the pty
+
+// The slice of xterm's private render service used to repaint synchronously.
+interface RenderService {
+  _isPaused?: boolean;
+  _renderRows?: (start: number, end: number) => void;
+}
+
 // Scrollback search, as the find bar needs it. Deliberately narrower than the
 // addon's own surface: the overlay shouldn't have to know about decorations or
 // carry the addon import.
@@ -204,10 +212,34 @@ export function createTerminalPane(el: HTMLElement, init: PaneInit = {}): Termin
     term.paste(text);
   };
 
+  // Resizing empties the canvas and xterm repaints it on the next animation
+  // frame, but a ResizeObserver runs after those and before the paint: the empty
+  // canvas would reach the screen on every column crossed. Repaint right away.
+  // Private API (as in FitAddon): if it goes away, only the flicker comes back.
+  const renderNow = (): void => {
+    const service = (term as unknown as { _core?: { _renderService?: RenderService } })._core
+      ?._renderService;
+    if (!service || service._isPaused) return;
+    service._renderRows?.(0, term.rows - 1);
+  };
+
+  // The text follows the drag live; the pty hears about it only once it settles,
+  // or every column crossed is a SIGWINCH and a full redraw of the running TUI.
+  let ptyResizeTimer: number | undefined;
+  const schedulePtyResize = (): void => {
+    window.clearTimeout(ptyResizeTimer);
+    ptyResizeTimer = window.setTimeout(() => {
+      if (!disposed && paneId) window.cerberus.resize(paneId, term.cols, term.rows);
+    }, PTY_RESIZE_DELAY);
+  };
+
   const fitNow = (): void => {
     if (disposed || !isVisible()) return;
+    const { cols, rows } = term;
     fit.fit();
-    if (paneId) window.cerberus.resize(paneId, term.cols, term.rows);
+    if (term.cols === cols && term.rows === rows) return;
+    renderNow();
+    schedulePtyResize();
   };
   const ro = new ResizeObserver(() => {
     syncRenderer();
@@ -381,6 +413,7 @@ export function createTerminalPane(el: HTMLElement, init: PaneInit = {}): Termin
     refit: () => fitNow(),
     dispose: () => {
       disposed = true;
+      window.clearTimeout(ptyResizeTimer);
       ro.disconnect();
       window.removeEventListener('theme-change', onTheme);
       unsub.forEach((u) => u());
