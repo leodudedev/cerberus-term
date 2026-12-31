@@ -163,6 +163,10 @@ body {
   outline: 2px solid var(--focus);
   outline-offset: 1px;
 }
+/* these scroll, and sit flush with whatever clips them: the ring goes inside */
+:where(.md-content, .shortcuts-list):focus-visible {
+  outline-offset: -2px;
+}
 /* one icon button: pane header, tab bar, find bar, document toolbar */
 .pane-btn,
 .tabbar-btn,
@@ -976,6 +980,10 @@ select.settings-input {
 .confirm-modal {
   width: 440px;
 }
+/* no heading above it: the message carries the top margin itself */
+.modal-body:first-child {
+  padding-top: 20px;
+}
 .confirm-message {
   color: var(--text);
   font-size: 13.5px;
@@ -997,6 +1005,37 @@ select.settings-input {
   line-height: 1.6;
   resize: vertical;
   tab-size: 2;
+}
+
+.project-config-modal {
+  width: 560px;
+}
+.shortcuts-modal {
+  width: 600px;
+}
+.hooks-modal {
+  width: 600px;
+}
+.hooks-modal .modal-body {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+.hooks-modal .settings-row {
+  gap: 2px 16px;
+}
+.hooks-modal .settings-label {
+  font-weight: 600;
+}
+.hooks-modal .config-path {
+  color: inherit;
+}
+.hooks-terms {
+  padding-top: 14px;
+  border-top: 1px solid var(--border);
+}
+.config-modal:focus {
+  outline: none;
 }
 
 /* ---- settings ----------------------------------------------------------- */
@@ -1098,6 +1137,9 @@ select.settings-input {
   align-items: center;
   gap: 2px;
   max-width: calc(100% - 28px);
+  /* in a 250px pane the buttons go under the field instead of out of the bar */
+  flex-wrap: wrap;
+  justify-content: flex-end;
   padding: 4px;
   border: 1px solid var(--border);
   border-radius: var(--radius-lg);
@@ -1216,6 +1258,10 @@ select.settings-input {
   min-height: 0;
   overflow: hidden auto;
 }
+.favorites-list > .settings-hint {
+  display: block;
+  padding: 6px 8px;
+}
 .favorites-row {
   display: flex;
   align-items: center;
@@ -1247,6 +1293,13 @@ select.settings-input {
   margin: 18px 0 4px;
   color: var(--text-strong);
   font-weight: 600;
+}
+.shortcuts-group:first-child {
+  margin-top: 10px;
+}
+.shortcuts-list > .settings-hint {
+  display: block;
+  margin-bottom: 4px;
 }
 .shortcuts-row {
   display: grid;

@@ -20,6 +20,29 @@ export interface ShortcutGroup {
   items: Shortcut[];
 }
 
+export interface KeyToken {
+  text: string;
+  // False for what joins the keys ("+", "or") rather than being one.
+  isKey: boolean;
+}
+
+// Splits a binding into the caps to draw. Kept out of the data above so a new
+// entry stays a plain string.
+export function keyTokens(keys: string): KeyToken[] {
+  return keys
+    .trim()
+    .split(/\s+/)
+    .flatMap((word) => {
+      if (word === 'or' || word === '+') return [{ text: word, isKey: false }];
+      return word
+        .split('+')
+        .flatMap((key, i) => [
+          ...(i > 0 ? [{ text: '+', isKey: false }] : []),
+          { text: key, isKey: true }
+        ]);
+    });
+}
+
 const mod = IS_MAC ? 'Cmd' : 'Ctrl';
 // Ctrl+C/F/V are control characters the shell owns, so off macOS those bindings
 // live on Ctrl+Shift (mirrors the accelerators in main/index.ts).
@@ -63,7 +86,7 @@ export const SHORTCUT_GROUPS: ShortcutGroup[] = [
       { keys: `${mod}+W`, label: 'Close tab' },
       { keys: `${mod}+Shift+]`, label: 'Next tab' },
       { keys: `${mod}+Shift+[`, label: 'Previous tab' },
-      { keys: `${mod}+1 … ${mod}+9`, label: 'Jump to tab 1–9' }
+      { keys: `${mod}+1…9`, label: 'Jump to tab 1–9' }
     ]
   },
   {

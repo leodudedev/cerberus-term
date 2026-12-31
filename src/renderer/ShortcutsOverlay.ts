@@ -1,8 +1,9 @@
-import { SHORTCUT_GROUPS } from './shortcuts.js';
+import { createModal, hint, modalFooter, textButton } from './modal.js';
+import { keyTokens, SHORTCUT_GROUPS } from './shortcuts.js';
 
 // Read-only cheat sheet for every binding (tab bar "?" button, Ctrl+B ?, or
-// Help -> Keyboard Shortcuts). Reuses the config/settings modal chrome; there's
-// nothing to save, so it closes on Esc, backdrop, or the one button.
+// Help -> Keyboard Shortcuts). There's nothing to save, so it closes on Esc,
+// backdrop, or the one button.
 
 let open = false;
 
@@ -10,17 +11,24 @@ export function openShortcutsOverlay(): void {
   if (open) return;
   open = true;
 
-  const overlay = document.createElement('div');
-  overlay.className = 'config-overlay';
-  const modal = document.createElement('div');
-  modal.className = 'config-modal settings-modal shortcuts-modal';
-
-  const title = document.createElement('div');
-  title.className = 'settings-title';
-  title.textContent = 'Keyboard shortcuts';
+  const close = (): void => {
+    modal.close();
+    open = false;
+  };
+  const modal = createModal({
+    name: 'Keyboard shortcuts',
+    title: 'Keyboard shortcuts',
+    className: 'shortcuts-modal',
+    onDismiss: close
+  });
 
   const list = document.createElement('div');
   list.className = 'shortcuts-list';
+  // The sheet is longer than most windows, and this is the only way to scroll it
+  // without a pointer.
+  list.tabIndex = 0;
+  list.setAttribute('role', 'region');
+  list.setAttribute('aria-label', 'Shortcuts');
 
   for (const group of SHORTCUT_GROUPS) {
     if (group.items.length === 0) continue; // platform-only group, nothing to show
@@ -29,23 +37,25 @@ export function openShortcutsOverlay(): void {
     groupTitle.className = 'shortcuts-group';
     groupTitle.textContent = group.title;
     list.append(groupTitle);
-
-    if (group.hint) {
-      const hint = document.createElement('div');
-      hint.className = 'settings-hint';
-      hint.textContent = group.hint;
-      list.append(hint);
-    }
+    if (group.hint) list.append(hint(group.hint));
 
     for (const item of group.items) {
       const row = document.createElement('div');
       row.className = 'shortcuts-row';
 
-      const keys = document.createElement('kbd');
+      const keys = document.createElement('div');
       keys.className = 'shortcuts-keys';
-      keys.textContent = item.keys;
+      for (const { text, isKey } of keyTokens(item.keys)) {
+        if (!isKey) {
+          keys.append(text);
+          continue;
+        }
+        const kbd = document.createElement('kbd');
+        kbd.textContent = text;
+        keys.append(kbd);
+      }
 
-      const label = document.createElement('span');
+      const label = document.createElement('div');
       label.className = 'shortcuts-label';
       label.textContent = item.label;
 
@@ -54,33 +64,9 @@ export function openShortcutsOverlay(): void {
     }
   }
 
-  const buttons = document.createElement('div');
-  buttons.className = 'config-buttons';
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'config-cancel';
-  closeBtn.textContent = 'Close';
-  buttons.append(closeBtn);
-
-  modal.append(title, list, buttons);
-  overlay.append(modal);
-  document.body.append(overlay);
-  closeBtn.focus();
-
-  const close = (): void => {
-    overlay.remove();
-    document.removeEventListener('keydown', onKey);
-    open = false;
-  };
-  const onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      close();
-    }
-  };
-  document.addEventListener('keydown', onKey);
-  overlay.addEventListener('pointerdown', (e) => {
-    if (e.target === overlay) close();
-  });
+  const closeBtn = textButton('config-cancel', 'Close');
   closeBtn.addEventListener('click', close);
+
+  modal.el.append(list, modalFooter(closeBtn));
+  modal.show(closeBtn);
 }

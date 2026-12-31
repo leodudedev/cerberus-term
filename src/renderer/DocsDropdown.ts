@@ -6,6 +6,7 @@ import { iconButton, ICONS } from './icons.js';
 // the window — a pane holding half the screen gets a list half the screen wide,
 // which is what "open the docs of *this* pane" should look like.
 
+let listSeq = 0;
 const openDropdowns = new WeakMap<HTMLElement, () => void>();
 
 export interface DocsDropdownOptions {
@@ -49,9 +50,18 @@ export function openDocsDropdown(opts: DocsDropdownOptions): void {
   filter.type = 'text';
   filter.placeholder = 'Filter';
   filter.spellcheck = false;
+  filter.setAttribute('aria-label', 'Filter documents');
 
   const list = document.createElement('div');
   list.className = 'docs-list';
+  list.id = `docs-list-${listSeq++}`;
+  list.setAttribute('role', 'listbox');
+  list.setAttribute('aria-label', 'Project docs');
+  // The focus never leaves the filter; this is what tells a screen reader that
+  // the arrows are moving something.
+  filter.setAttribute('role', 'combobox');
+  filter.setAttribute('aria-expanded', 'true');
+  filter.setAttribute('aria-controls', list.id);
 
   let rows: { el: HTMLElement; entry: DocEntry }[] = [];
   let cursor = 0;
@@ -75,8 +85,14 @@ export function openDocsDropdown(opts: DocsDropdownOptions): void {
   const setCursor = (next: number): void => {
     if (rows.length === 0) return;
     cursor = (next + rows.length) % rows.length;
-    rows.forEach((r, i) => r.el.classList.toggle('active', i === cursor));
-    rows[cursor]?.el.scrollIntoView({ block: 'nearest' });
+    rows.forEach((r, i) => {
+      r.el.classList.toggle('active', i === cursor);
+      r.el.setAttribute('aria-selected', String(i === cursor));
+    });
+    const active = rows[cursor]?.el;
+    if (!active) return;
+    filter.setAttribute('aria-activedescendant', active.id);
+    active.scrollIntoView({ block: 'nearest' });
   };
 
   const renderList = (): void => {
@@ -84,6 +100,7 @@ export function openDocsDropdown(opts: DocsDropdownOptions): void {
     const matched = q ? entries.filter((e) => e.rel.toLowerCase().includes(q)) : entries;
     list.replaceChildren();
     rows = [];
+    filter.removeAttribute('aria-activedescendant');
 
     if (matched.length === 0) {
       const empty = document.createElement('div');
@@ -99,6 +116,8 @@ export function openDocsDropdown(opts: DocsDropdownOptions): void {
       const index = rows.length;
       const row = document.createElement('div');
       row.className = 'docs-row';
+      row.id = `${list.id}-${index}`;
+      row.setAttribute('role', 'option');
       if (entry.pinned) row.classList.add('pinned');
 
       const { dir, name } = splitRel(entry.rel);
@@ -128,11 +147,13 @@ export function openDocsDropdown(opts: DocsDropdownOptions): void {
   filter.addEventListener('input', renderList);
   // Nothing typed in here belongs to the pane below, or to any modal listening
   // on document (see SearchOverlay).
-  filter.addEventListener('keydown', (e) => {
+  panel.addEventListener('keydown', (e) => {
     e.stopPropagation();
     if (e.key === 'Escape') {
       e.preventDefault();
       close();
+    } else if (e.target !== filter) {
+      return; // the close button has its own Enter
     } else if (e.key === 'ArrowDown') {
       e.preventDefault();
       setCursor(cursor + 1);

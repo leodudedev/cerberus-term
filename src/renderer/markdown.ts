@@ -135,7 +135,7 @@ export async function renderMermaid(container: HTMLElement, dark: boolean): Prom
     // the untrusted document.
     securityLevel: 'strict',
     theme: dark ? 'dark' : 'default',
-    fontFamily: 'system-ui, sans-serif'
+    fontFamily: 'Geist, system-ui, sans-serif'
   });
 
   let seq = 0;

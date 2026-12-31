@@ -22,15 +22,18 @@ export function openSearchOverlay(host: HTMLElement, search: PaneSearch): void {
 
   const bar = document.createElement('div');
   bar.className = 'search-bar';
+  bar.setAttribute('role', 'search');
 
   const input = document.createElement('input');
   input.className = 'search-input';
   input.type = 'text';
   input.placeholder = 'Find';
+  input.setAttribute('aria-label', 'Find');
   input.spellcheck = false;
 
   const count = document.createElement('span');
   count.className = 'search-count';
+  count.setAttribute('aria-live', 'polite');
 
   const toggle = (label: string, title: string): HTMLButtonElement => {
     const b = document.createElement('button');
@@ -38,8 +41,10 @@ export function openSearchOverlay(host: HTMLElement, search: PaneSearch): void {
     b.className = 'search-toggle';
     b.textContent = label;
     b.title = title;
+    b.setAttribute('aria-label', title);
+    b.setAttribute('aria-pressed', 'false');
     b.addEventListener('click', () => {
-      b.classList.toggle('active');
+      b.setAttribute('aria-pressed', String(b.classList.toggle('active')));
       run('next', true);
       input.focus();
     });
@@ -57,7 +62,19 @@ export function openSearchOverlay(host: HTMLElement, search: PaneSearch): void {
     return b;
   };
 
+  const prevBtn = nav(ICONS.chevronUp, 'Previous (Shift+Enter)', 'prev');
+  const nextBtn = nav(ICONS.chevronDown, 'Next (Enter)', 'next');
+
   const closeBtn = iconButton('search-nav', ICONS.close, 'Close (Esc)');
+
+  // "No results" in words, and the arrows off: a red field alone says something
+  // is wrong, not what.
+  const setNoMatch = (none: boolean): void => {
+    input.classList.toggle('no-match', none);
+    prevBtn.disabled = none;
+    nextBtn.disabled = none;
+    if (none) count.textContent = 'No results';
+  };
 
   // `restart` re-runs the search from the top instead of stepping: what an edit
   // to the query or a flag change means, as opposed to pressing Enter.
@@ -66,7 +83,7 @@ export function openSearchOverlay(host: HTMLElement, search: PaneSearch): void {
     if (!q) {
       search.clear();
       count.textContent = '';
-      input.classList.remove('no-match');
+      setNoMatch(false);
       return;
     }
     const opts = {
@@ -77,8 +94,7 @@ export function openSearchOverlay(host: HTMLElement, search: PaneSearch): void {
     const found = dir === 'next' ? search.findNext(q, opts) : search.findPrevious(q, opts);
     // A malformed regex mid-typing ("(" ) throws inside the addon and is caught
     // there; treat "not found" and "not valid" the same way visually.
-    input.classList.toggle('no-match', !found);
-    if (!found) count.textContent = '0';
+    setNoMatch(!found);
   };
 
   const close = (): void => {
@@ -94,21 +110,22 @@ export function openSearchOverlay(host: HTMLElement, search: PaneSearch): void {
 
   const unsubscribe = search.onResults(({ index, count: total }) => {
     // index is -1 when the addon stops tracking (too many matches to decorate).
-    count.textContent = total === 0 ? '0' : index < 0 ? `${total}` : `${index + 1}/${total}`;
-    input.classList.toggle('no-match', total === 0 && input.value !== '');
+    count.textContent = total === 0 ? '' : index < 0 ? `${total}` : `${index + 1}/${total}`;
+    setNoMatch(total === 0 && input.value !== '');
   });
 
   closeBtn.addEventListener('click', close);
 
   input.addEventListener('input', () => run('next', true));
-  input.addEventListener('keydown', (e) => {
+  // On the bar and not on the field: Esc has to work from its buttons too.
+  bar.addEventListener('keydown', (e) => {
     // Nothing typed in the find bar belongs to anyone else — in particular Esc
     // must close this bar, not the settings modal listening on `document`.
     e.stopPropagation();
     if (e.key === 'Escape') {
       e.preventDefault();
       close();
-    } else if (e.key === 'Enter') {
+    } else if (e.key === 'Enter' && e.target === input) {
       e.preventDefault();
       run(e.shiftKey ? 'prev' : 'next');
     }
@@ -119,8 +136,8 @@ export function openSearchOverlay(host: HTMLElement, search: PaneSearch): void {
     count,
     caseBtn,
     regexBtn,
-    nav(ICONS.chevronUp, 'Previous (Shift+Enter)', 'prev'),
-    nav(ICONS.chevronDown, 'Next (Enter)', 'next'),
+    prevBtn,
+    nextBtn,
     closeBtn
   );
   host.append(bar);

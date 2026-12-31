@@ -1,6 +1,8 @@
 // In-app `.cerberus.json` editor: a modal with the JSON in a textarea, the
 // target path, and Save/Cancel. One modal at a time.
 
+import { createModal, errorLine, modalBody, modalFooter, textButton } from './modal.js';
+
 let open = false;
 
 export async function openConfigEditor(paneId: string): Promise<void> {
@@ -9,69 +11,47 @@ export async function openConfigEditor(paneId: string): Promise<void> {
 
   const target = await window.cerberusConfig.resolve(paneId);
 
-  const overlay = document.createElement('div');
-  overlay.className = 'config-overlay';
-
-  const modal = document.createElement('div');
-  modal.className = 'config-modal';
+  const close = (): void => {
+    modal.close();
+    open = false;
+  };
+  const modal = createModal({
+    name: 'Project config',
+    title: 'Project config',
+    className: 'project-config-modal',
+    onDismiss: close
+  });
 
   const pathLabel = document.createElement('div');
   pathLabel.className = 'config-path';
-  pathLabel.textContent = target.path + (target.exists ? '' : '  (new)');
+  pathLabel.textContent = target.path + (target.exists ? '' : ' (new)');
 
   const textarea = document.createElement('textarea');
   textarea.className = 'config-textarea';
+  textarea.setAttribute('aria-label', '.cerberus.json');
   textarea.value = target.content;
   textarea.spellcheck = false;
 
-  const error = document.createElement('div');
-  error.className = 'config-error';
-
-  const buttons = document.createElement('div');
-  buttons.className = 'config-buttons';
-  const cancelBtn = document.createElement('button');
-  cancelBtn.type = 'button';
-  cancelBtn.textContent = 'Cancel';
-  cancelBtn.className = 'config-cancel';
-  const saveBtn = document.createElement('button');
-  saveBtn.type = 'button';
-  saveBtn.textContent = 'Save';
-  saveBtn.className = 'config-save';
-  buttons.append(cancelBtn, saveBtn);
-
-  modal.append(pathLabel, textarea, error, buttons);
-  overlay.append(modal);
-  document.body.append(overlay);
-  textarea.focus();
-
-  const close = (): void => {
-    overlay.remove();
-    document.removeEventListener('keydown', onKey);
-    open = false;
-  };
-
-  const onKey = (e: KeyboardEvent): void => {
-    if (e.key === 'Escape') {
-      e.preventDefault();
-      close();
-    }
-  };
-  document.addEventListener('keydown', onKey);
-
-  // clicking the backdrop (not the modal) cancels
-  overlay.addEventListener('pointerdown', (e) => {
-    if (e.target === overlay) close();
-  });
+  const error = errorLine();
+  const cancelBtn = textButton('config-cancel', 'Cancel');
+  const saveBtn = textButton('config-save', 'Save');
 
   cancelBtn.addEventListener('click', close);
+  // The red border is about the text that was refused, not the one being fixed.
+  textarea.addEventListener('input', () => textarea.classList.remove('invalid'));
 
   saveBtn.addEventListener('click', async () => {
-    error.textContent = '';
+    error.set('');
+    textarea.classList.remove('invalid');
     const res = await window.cerberusConfig.save(target.path, textarea.value);
     if (res.ok) {
       close();
     } else {
-      error.textContent = res.error;
+      error.set(res.error);
+      textarea.classList.add('invalid');
     }
   });
+
+  modal.el.append(modalBody(pathLabel, textarea), modalFooter(error.el, cancelBtn, saveBtn));
+  modal.show(textarea);
 }

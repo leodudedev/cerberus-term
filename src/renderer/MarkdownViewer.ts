@@ -2,6 +2,8 @@ import { docKind, textLanguage, type DocEntry } from '../core/docs-bridge.js';
 import { highlightCode, renderMarkdown, renderMermaid, slugify } from './markdown.js';
 import { currentTheme } from './themes.js';
 import { iconButton, ICONS, nameButton } from './icons.js';
+import { trapTab } from './modal.js';
+import { IS_MAC } from './shortcuts.js';
 
 // The document viewer opened from the pane header's document dropdown. Two
 // modes, switchable from its own toolbar: over the pane (keeps the other
@@ -99,6 +101,7 @@ export function openMarkdownViewer(opts: ViewerOptions): ViewerHandle {
 
   const overlay = document.createElement('div');
   overlay.className = 'md-viewer';
+  overlay.setAttribute('role', 'dialog');
 
   const bar = document.createElement('div');
   bar.className = 'md-bar';
@@ -109,17 +112,22 @@ export function openMarkdownViewer(opts: ViewerOptions): ViewerHandle {
   title.className = 'md-title';
   const spacer = document.createElement('span');
   spacer.className = 'md-spacer';
-  const findBtn = iconButton('md-btn', ICONS.find, 'Find in document (Cmd+F)');
-  const remoteBtn = iconButton('md-btn', ICONS.globe, remoteImagesTitle(remoteImages));
-  remoteBtn.classList.toggle('md-btn-on', remoteImages);
-  const expand = iconButton(
-    'md-btn',
-    fullscreen ? ICONS.collapse : ICONS.expand,
-    'Toggle full window'
-  );
+  const findBtn = iconButton('md-btn', ICONS.find, `Find in document (${IS_MAC ? '⌘F' : 'Ctrl+F'})`);
+  const remoteBtn = iconButton('md-btn', ICONS.globe, '');
+  const paintRemote = (): void => {
+    remoteBtn.innerHTML = remoteImages ? ICONS.globe : ICONS.globeOff;
+    remoteBtn.classList.toggle('md-btn-on', remoteImages);
+    remoteBtn.setAttribute('aria-pressed', String(remoteImages));
+    nameButton(remoteBtn, remoteImagesTitle(remoteImages));
+  };
+  paintRemote();
+  const expand = iconButton('md-btn', ICONS.expand, '');
+  const sep = document.createElement('span');
+  sep.className = 'pane-sep';
+  sep.setAttribute('aria-hidden', 'true');
   const closeBtn = iconButton('md-btn md-close', ICONS.close, 'Close (Esc)');
 
-  bar.append(back, title, spacer, remoteBtn, findBtn, expand, closeBtn);
+  bar.append(back, title, spacer, remoteBtn, findBtn, expand, sep, closeBtn);
 
   const content = document.createElement('div');
   content.className = 'md-content';
@@ -136,17 +144,28 @@ export function openMarkdownViewer(opts: ViewerOptions): ViewerHandle {
   // markup the highlighter injected, and nothing shifts on screen.
   const findBar = document.createElement('div');
   findBar.className = 'search-bar md-find';
+  findBar.setAttribute('role', 'search');
   const findInput = document.createElement('input');
   findInput.className = 'search-input';
   findInput.type = 'text';
   findInput.placeholder = 'Find in document';
   findInput.spellcheck = false;
+  findInput.setAttribute('aria-label', 'Find in document');
   const findCount = document.createElement('span');
   findCount.className = 'search-count';
+  findCount.setAttribute('aria-live', 'polite');
   const findPrev = iconButton('search-nav', ICONS.chevronUp, 'Previous (Shift+Enter)');
   const findNext = iconButton('search-nav', ICONS.chevronDown, 'Next (Enter)');
   const findClose = iconButton('search-nav', ICONS.close, 'Close (Esc)');
   findBar.append(findInput, findCount, findPrev, findNext, findClose);
+
+  // Same as the terminal's find bar (SearchOverlay).
+  const setNoMatch = (none: boolean): void => {
+    findInput.classList.toggle('no-match', none);
+    findPrev.disabled = none;
+    findNext.disabled = none;
+    if (none) findCount.textContent = 'No results';
+  };
 
   let ranges: Range[] = [];
   let activeMatch = -1;
@@ -222,7 +241,7 @@ export function openMarkdownViewer(opts: ViewerOptions): ViewerHandle {
     clearFind();
     if (!query) {
       findCount.textContent = '';
-      findInput.classList.remove('no-match');
+      setNoMatch(false);
       return;
     }
     if (!highlightsAvailable()) {
@@ -238,11 +257,8 @@ export function openMarkdownViewer(opts: ViewerOptions): ViewerHandle {
       if (range) ranges.push(range);
       at = haystack.indexOf(needle, at + needle.length);
     }
-    findInput.classList.toggle('no-match', ranges.length === 0);
-    if (ranges.length === 0) {
-      findCount.textContent = '0';
-      return;
-    }
+    setNoMatch(ranges.length === 0);
+    if (ranges.length === 0) return;
     activeMatch = restart ? 0 : Math.min(Math.max(activeMatch, 0), ranges.length - 1);
     paintFind();
     findCount.textContent = `${activeMatch + 1}/${ranges.length}`;
@@ -274,12 +290,14 @@ export function openMarkdownViewer(opts: ViewerOptions): ViewerHandle {
   };
 
   findInput.addEventListener('input', () => runFind(true));
-  findInput.addEventListener('keydown', (e) => {
+  // On the bar and not on the field: Esc has to close it from its buttons too.
+  findBar.addEventListener('keydown', (e) => {
+    if (e.key === 'Tab') return; // the full-window trap is further up
     e.stopPropagation();
     if (e.key === 'Escape') {
       e.preventDefault();
       closeFind();
-    } else if (e.key === 'Enter') {
+    } else if (e.key === 'Enter' && e.target === findInput) {
       e.preventDefault();
       step(e.shiftKey ? -1 : 1);
     }
@@ -389,6 +407,7 @@ export function openMarkdownViewer(opts: ViewerOptions): ViewerHandle {
     current = entry;
     title.textContent = relFrom(root, entry.abs);
     title.title = entry.abs;
+    overlay.setAttribute('aria-label', title.textContent);
     back.disabled = history.length === 0;
     clearFind();
     const scroll = content.scrollTop;
@@ -422,6 +441,9 @@ export function openMarkdownViewer(opts: ViewerOptions): ViewerHandle {
     // the top. Either way the mtime we just rendered is the one to compare
     // against, so a save that lands mid-read isn't missed.
     content.scrollTop = keepScroll ? scroll : 0;
+    // The link that was followed is gone, and a disabled Back can't keep the
+    // focus: without this Esc would stop closing the document.
+    if (!keepScroll && document.activeElement === document.body) content.focus();
     const mtime = await window.cerberusDocs.mtime(paneId, entry.abs);
     if (gen !== generation) return;
     seenMtime = mtime;
@@ -472,14 +494,16 @@ export function openMarkdownViewer(opts: ViewerOptions): ViewerHandle {
   const mount = (): void => {
     const scroll = content.scrollTop;
     overlay.classList.toggle('fullscreen', fullscreen);
+    overlay.setAttribute('aria-modal', String(fullscreen));
+    expand.innerHTML = fullscreen ? ICONS.collapse : ICONS.expand;
+    nameButton(expand, fullscreen ? 'Toggle full window' : 'Open full window');
     (fullscreen ? document.body : host).append(overlay);
     content.scrollTop = scroll;
   };
 
   remoteBtn.addEventListener('click', () => {
     remoteImages = !remoteImages;
-    remoteBtn.classList.toggle('md-btn-on', remoteImages);
-    nameButton(remoteBtn, remoteImagesTitle(remoteImages));
+    paintRemote();
     if (remoteImages) void loadRemoteImages();
     else dropRemoteImages();
     onRemoteImagesChange?.(remoteImages);
@@ -487,7 +511,6 @@ export function openMarkdownViewer(opts: ViewerOptions): ViewerHandle {
 
   expand.addEventListener('click', () => {
     fullscreen = !fullscreen;
-    expand.innerHTML = fullscreen ? ICONS.collapse : ICONS.expand;
     mount();
     onFullscreenChange?.(fullscreen);
     content.focus();
@@ -558,6 +581,8 @@ export function openMarkdownViewer(opts: ViewerOptions): ViewerHandle {
       else close();
       return;
     }
+    // Full window, everything behind it is out of sight: Tab must not get there.
+    if (e.key === 'Tab' && fullscreen) trapTab(e, overlay);
     if ((e.metaKey || e.ctrlKey) && e.key.toLowerCase() === 'f') {
       e.preventDefault();
       openFind();

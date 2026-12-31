@@ -4,17 +4,23 @@
 // main, so the state survives a reload and applies to every project at once.
 
 import { confirmDialog } from './ConfirmDialog.js';
+import { IS_MAC } from './shortcuts.js';
 
 // Telegram's paper plane, inline so it inherits currentColor and needs no
-// network fetch (the CSP forbids one anyway). The slash is part of the same
-// drawing: its backing stroke is painted in the bar's own colour so the cut
-// reads as a gap in the plane rather than a line on top of it.
+// network fetch (the CSP forbids one anyway). The four states differ in shape
+// and not only in colour: filled, outlined with a slash, badged, dashed. The
+// badge's disc is painted in the bar's own colour, so it reads as a cut-out.
 const PLANE_SVG = `
-<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">
-  <path fill="currentColor" d="M23.91 3.79 20.3 20.84c-.25 1.21-.98 1.5-2 .94l-5.5-4.07-2.66 2.57c-.3.3-.55.56-1.1.56-.72 0-.6-.27-.84-.95L6.3 13.7l-5.45-1.7c-1.18-.35-1.19-1.16.26-1.75l21.26-8.2c.97-.43 1.9.24 1.53 1.73Z"/>
-  <line class="mute-slash-bg" x1="3.5" y1="20.5" x2="20.5" y2="3.5"/>
-  <line class="mute-slash" x1="3.5" y1="20.5" x2="20.5" y2="3.5"/>
+<svg class="icon" viewBox="0 0 18 18" aria-hidden="true">
+  <path d="M16 2.5L2 8.2l4.6 1.9 1.7 5 2.7-3 3.3 2.5z"/>
+  <path class="mute-slash" d="M2.5 15.5l13-13" stroke-width="2"/>
+  <g class="offline-mark">
+    <circle cx="13.5" cy="13.5" r="4.5" fill="var(--bg)" stroke="none"/>
+    <path d="M13.5 10.8v3.2M13.5 16.3h.01" stroke-width="2"/>
+  </g>
 </svg>`;
+
+type TelegramState = 'on' | 'muted' | 'offline' | 'unconfigured';
 
 export function makeMuteToggle(): HTMLElement {
   const btn = document.createElement('button');
@@ -36,21 +42,32 @@ export function makeMuteToggle(): HTMLElement {
   // set Telegram up yet.
   let configured = true;
 
+  // One state at a time, worst first: a silenced bot that also can't poll is one
+  // problem, and the slash on top of the badge would say neither.
+  const stateNow = (): TelegramState =>
+    !configured ? 'unconfigured' : botError ? 'offline' : muted ? 'muted' : 'on';
+
   const paint = (): void => {
-    btn.disabled = !configured;
-    btn.classList.toggle('unconfigured', !configured);
-    btn.classList.toggle('offline', Boolean(botError) && configured);
-    btn.title = !configured
-      ? 'Telegram not configured — add a bot token and chat ID in Settings (Cmd+,)'
-      : botError
-        ? `Telegram remote control is down: ${botError}`
-        : muted
-          ? 'Telegram notifications OFF for every session — click to re-enable'
-          : 'Telegram notifications ON — click to silence every session';
-    btn.classList.toggle('muted', muted && configured);
-    btn.setAttribute('aria-pressed', String(muted && configured));
+    const state = stateNow();
+    btn.disabled = state === 'unconfigured';
+    for (const s of ['muted', 'offline', 'unconfigured'] as const) {
+      btn.classList.toggle(s, s === state);
+    }
+    const name: Record<TelegramState, string> = {
+      on: 'Telegram notifications ON',
+      muted: 'Telegram notifications OFF for every session',
+      offline: 'Telegram remote control is down',
+      unconfigured: 'Telegram not configured'
+    };
+    const detail: Record<TelegramState, string> = {
+      on: ' — click to silence every session',
+      muted: ' — click to re-enable',
+      offline: `: ${botError}`,
+      unconfigured: ` — add a bot token and chat ID in Settings (${IS_MAC ? 'Cmd' : 'Ctrl'}+,)`
+    };
+    btn.title = name[state] + detail[state];
     // Icon-only button: the label is the only thing a screen reader gets.
-    btn.setAttribute('aria-label', 'Telegram notifications');
+    btn.setAttribute('aria-label', name[state]);
   };
 
   paint();

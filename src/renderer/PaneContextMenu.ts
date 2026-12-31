@@ -55,14 +55,14 @@ function openMenu(groups: MenuItem[][], { name, at, trigger }: MenuPlacement): v
   // "...". An item that moves it elsewhere runs after this, so it wins.
   const opener = document.activeElement as HTMLElement | null;
 
-  const close = (): void => {
+  const close = (restoreFocus = true): void => {
     menu.remove();
     document.removeEventListener('pointerdown', onOutside, true);
     document.removeEventListener('keydown', onKey, true);
-    window.removeEventListener('resize', close);
+    window.removeEventListener('resize', onResize);
     trigger?.setAttribute('aria-expanded', 'false');
     closeOpen = null;
-    if (opener?.isConnected) opener.focus({ preventScroll: true });
+    if (restoreFocus && opener?.isConnected) opener.focus({ preventScroll: true });
   };
 
   const items: HTMLButtonElement[] = [];
@@ -99,6 +99,15 @@ function openMenu(groups: MenuItem[][], { name, at, trigger }: MenuPlacement): v
     }
   });
 
+  // Fixed coordinates: after a resize it would hang over some other pane.
+  const onResize = (): void => close();
+
+  // Something else took the focus (Settings from the app menu, a new tab): the
+  // menu goes away and leaves it there.
+  menu.addEventListener('focusout', (e) => {
+    if (e.relatedTarget && !menu.contains(e.relatedTarget as Node)) close(false);
+  });
+
   const onOutside = (e: PointerEvent): void => {
     const target = e.target as Node;
     if (menu.contains(target) || trigger?.contains(target)) return;
@@ -133,8 +142,7 @@ function openMenu(groups: MenuItem[][], { name, at, trigger }: MenuPlacement): v
 
   document.addEventListener('pointerdown', onOutside, true);
   document.addEventListener('keydown', onKey, true);
-  // Fixed coordinates: after a resize it would hang over some other pane.
-  window.addEventListener('resize', close);
+  window.addEventListener('resize', onResize);
   trigger?.setAttribute('aria-expanded', 'true');
   closeOpen = close;
   items[0]?.focus({ preventScroll: true });
