@@ -8,6 +8,47 @@ pre-1.0 minor bumps can still change behaviour.
 Installers for each version are on the
 [releases page](https://github.com/leodudedev/cerberus-term/releases).
 
+## [0.25.0] — 2026-12-31
+
+### Added
+
+- **A new look, in both themes.** New colours, icons and interface font, and
+  every window redrawn to match. Your terminal font stays the same, and so do
+  the shortcuts.
+- **You can tell a pane's state from its background.** The pane you're typing in
+  is lit, the others are dimmer, and one whose agent is asking for a permission
+  turns yellow, with a "Waiting for permission" label. It goes back to normal
+  when you focus it.
+- **A zoomed pane says what it's covering.** The zoom button stays pressed and
+  the header counts the hidden panes, so a zoomed tab no longer looks like one
+  where the other sessions are gone.
+- **The interface works from the keyboard.** Tabs, menus and dialogs can be
+  reached and used with Tab, arrows, Enter and Esc, with the focus always
+  visible, and they have names for screen readers. If your system asks for
+  reduced motion, nothing animates.
+
+### Changed
+
+- **A tab stays marked until you've dealt with every pane in it.** Opening the
+  tab used to clear the mark, even when the pane that was asking wasn't the one
+  you landed on. The tab you're on shows it now too.
+- **The favorites list and the project config moved into a `…` menu** in the
+  pane header, and the star is now next to the pane's name. On a narrow pane the
+  menu also takes documents and splits, so the name stays readable.
+- **Settings are split into five sections**, still with a single Save. A failed
+  save explains why next to the button.
+- **A search that finds nothing says "No results"** instead of showing a 0.
+- **The Telegram button shows four different shapes**: on, muted, offline and
+  not set up. They used to differ mostly by colour.
+- Dividers between panes are thinner but easier to grab.
+- New tabs are called "Terminal 1", "Terminal 2" and so on, no longer
+  "Terminale".
+
+### Fixed
+
+- **`Ctrl+B` no longer acts behind an open dialog or menu.** It could split or
+  close a pane you couldn't see.
+
 ## [0.24.0] — 2026-12-31
 
 ### Added
