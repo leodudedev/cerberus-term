@@ -19,7 +19,12 @@ import {
   type Dir,
   type PaneNode
 } from './pane-tree.js';
-import { loadWorkspace, saveWorkspace, type SavedTab } from './persistence.js';
+import {
+  loadWorkspace,
+  saveWorkspace,
+  type SavedTab,
+  mergeCwds
+} from './persistence.js';
 import { confirmDialog } from './ConfirmDialog.js';
 import { dropSlot, edgeScrollStep, insertIndex, type ChipSpan } from './tab-reorder.js';
 import type { EditAction, OpenPanePayload, TabAction } from './cerberus.js';
@@ -906,7 +911,8 @@ export class Workspace {
   private async persistNow(): Promise<void> {
     const savedTabs: SavedTab[] = [];
     for (const t of this.tabs) {
-      const cwds = await t.layout.snapshotCwds();
+      const snapshot = await t.layout.snapshotCwds();
+      const cwds = mergeCwds(t.root, t.savedCwds, snapshot);
       t.savedCwds = cwds;
       savedTabs.push({
         id: t.id,

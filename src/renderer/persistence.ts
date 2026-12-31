@@ -1,4 +1,4 @@
-import { firstLeaf, type PaneNode } from './pane-tree.js';
+import { firstLeaf, leaves, type PaneNode } from './pane-tree.js';
 
 // Renderer-local session restore: a set of tabs, each holding a pane tree + a
 // per-leaf cwd map, in localStorage. Layout is a pure client concern, so no
@@ -28,6 +28,22 @@ export interface SavedWorkspace {
 interface LegacyLayout {
   tree: PaneNode;
   cwds?: Record<string, string>;
+}
+
+// A snapshot can miss panes (ptys killed on quit, lookup failure): keep their
+// last known cwd instead of dropping it, and forget leaves that left the tree.
+export function mergeCwds(
+  tree: PaneNode,
+  previous: Record<string, string>,
+  next: Record<string, string>
+): Record<string, string> {
+  const merged = { ...previous, ...next };
+  const out: Record<string, string> = {};
+  for (const { id } of leaves(tree)) {
+    const cwd = merged[id];
+    if (cwd !== undefined) out[id] = cwd;
+  }
+  return out;
 }
 
 export function saveWorkspace(ws: SavedWorkspace): void {

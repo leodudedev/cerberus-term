@@ -144,8 +144,8 @@ export function getPaneCwd(paneId: string): string {
 // pane by pane meant one blocking fork per pane every few seconds. One lsof
 // covering every pid costs the same as one pane's.
 //
-// Panes lsof didn't report fall back to their spawn cwd rather than to
-// getPaneCwd(), which would fork per pane again — the very thing being avoided.
+// Panes lsof didn't report are left out: the spawn cwd (often home) would
+// overwrite the last known one in the session-restore snapshot.
 export function getPaneCwds(paneIds: string[]): Record<string, string> {
   const out: Record<string, string> = {};
   const entries: [string, PaneProc][] = [];
@@ -172,11 +172,15 @@ export function getPaneCwds(paneIds: string[]): Record<string, string> {
         const id = byPid.get(pid);
         if (id !== undefined) out[id] = cwd;
       }
-    } catch {
-      /* every pane falls back below */
+    } catch (err) {
+      // lsof exits 1 when any pid is gone, but still prints the others.
+      const partial = (err as { stdout?: string }).stdout ?? '';
+      for (const [pid, cwd] of parseLsofCwds(partial)) {
+        const id = byPid.get(pid);
+        if (id !== undefined) out[id] = cwd;
+      }
     }
   }
-  for (const [id, entry] of entries) out[id] ??= entry.spawnCwd;
   return out;
 }
 
