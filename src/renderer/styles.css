@@ -1595,6 +1595,13 @@ select.settings-input {
 ::-webkit-scrollbar-thumb:hover {
   background: var(--scroll-thumb-hover) padding-box;
 }
+/* Room between the text and the pane's edge. On .xterm and not on .pane-body:
+   that's the padding FitAddon takes off before counting the columns. None on the
+   right, where it already keeps 14px for the scrollbar. */
+.pane-body > .xterm {
+  padding: 8px 0 8px 12px;
+}
+
 /* xterm's scrollbar is a div it draws itself, so the rules above never reach it.
    Its colours come from the terminal theme (themes.ts); the geometry has to be
    matched here. xterm writes the slider's width and offset inline, so landing
