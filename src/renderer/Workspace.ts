@@ -5,6 +5,7 @@ import { openFavoritesOverlay } from './FavoritesOverlay.js';
 import { openDocsDropdown } from './DocsDropdown.js';
 import { openMarkdownViewer } from './MarkdownViewer.js';
 import type { DocEntry } from '../core/docs-bridge.js';
+import { iconButton, ICONS } from './icons.js';
 import { makeMuteToggle } from './MuteToggle.js';
 import { openShortcutsOverlay } from './ShortcutsOverlay.js';
 import { IS_MAC } from './shortcuts.js';
@@ -109,21 +110,16 @@ export class Workspace {
     // "New tab" sits with the actions, not at the end of the chip strip: past
     // ~8 tabs the strip scrolls, and a + that scrolls out of reach is a + you
     // can't click. Built once for the same reason as the mute toggle.
-    const add = document.createElement('button');
-    add.type = 'button';
-    add.className = 'tab-new';
-    add.textContent = '+';
-    add.title = 'New tab (Cmd+T)';
+    const add = iconButton('tab-new', ICONS.plus, `New tab (${IS_MAC ? 'Cmd' : 'Ctrl'}+T)`);
     add.addEventListener('click', () => this.newTab());
 
     // The tmux-style bindings have no other entry point in the UI, so the
     // cheat sheet gets a button of its own rather than living only in the menu.
-    const help = document.createElement('button');
-    help.type = 'button';
-    help.className = 'tabbar-btn';
-    help.textContent = '?';
-    help.title = `Keyboard shortcuts (${IS_MAC ? 'Cmd+/' : 'Ctrl+Shift+/'})`;
-    help.setAttribute('aria-label', 'Keyboard shortcuts');
+    const help = iconButton(
+      'tabbar-btn',
+      ICONS.help,
+      `Keyboard shortcuts (${IS_MAC ? 'Cmd+/' : 'Ctrl+Shift+/'})`
+    );
     help.addEventListener('click', () => openShortcutsOverlay());
 
     const actions = document.createElement('div');
@@ -422,11 +418,9 @@ export class Workspace {
         this.startRename(chip, t, label);
       });
 
-      const close = document.createElement('button');
-      close.type = 'button';
-      close.className = 'tab-chip-close';
-      close.textContent = '✕';
-      close.title = 'Close tab';
+      const close = iconButton('tab-chip-close', ICONS.close, 'Close tab');
+      // Fourteen buttons called "Close tab" are one button to a screen reader.
+      close.setAttribute('aria-label', `Close ${label}`);
       close.addEventListener('pointerdown', (e) => e.stopPropagation());
       close.addEventListener('click', (e) => {
         e.stopPropagation();

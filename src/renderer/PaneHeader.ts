@@ -2,7 +2,7 @@
 // the same 'pane-cmd' window event as the temp keymap, tagged with this pane's
 // leafId so they act on their own pane regardless of focus.
 
-import { ICONS } from './icons.js';
+import { iconButton, ICONS, nameButton } from './icons.js';
 
 type PaneCmd =
   | 'split-right'
@@ -18,12 +18,8 @@ function emit(cmd: PaneCmd, leafId: string): void {
   window.dispatchEvent(new CustomEvent('pane-cmd', { detail: { cmd, leafId } }));
 }
 
-function button(icon: string, title: string, cmd: PaneCmd, leafId: string): HTMLButtonElement {
-  const b = document.createElement('button');
-  b.className = 'pane-btn';
-  b.type = 'button';
-  b.innerHTML = icon;
-  b.title = title;
+function button(icon: string, name: string, cmd: PaneCmd, leafId: string): HTMLButtonElement {
+  const b = iconButton('pane-btn', icon, name);
   b.addEventListener('pointerdown', (e) => e.stopPropagation());
   b.addEventListener('click', (e) => {
     e.stopPropagation();
@@ -69,7 +65,7 @@ export function makePaneHeader(
   const showFavorites = opts.favorites !== false;
   const star = button(ICONS.star, 'Add to favorites', 'toggle-favorite', leafId);
   star.classList.add('pane-btn-star');
-  const heart = button(ICONS.heart, 'Open favorites', 'open-favorites', leafId);
+  const heart = button(ICONS.favorites, 'Open favorites', 'open-favorites', leafId);
   const docs = button(ICONS.doc, 'Project docs', 'open-docs', leafId);
   docs.classList.add('pane-btn-docs');
 
@@ -80,7 +76,7 @@ export function makePaneHeader(
     button(ICONS.splitRight, 'Split right', 'split-right', leafId),
     button(ICONS.splitDown, 'Split down', 'split-down', leafId),
     separator(),
-    button(ICONS.sliders, 'Edit .cerberus.json', 'config', leafId),
+    button(ICONS.config, 'Edit .cerberus.json', 'config', leafId),
     zoom,
     button(ICONS.close, 'Close pane', 'kill', leafId)
   );
@@ -94,14 +90,13 @@ export function makePaneHeader(
   });
 
   const setFavoriteActive = (active: boolean): void => {
-    star.innerHTML = active ? ICONS.starFilled : ICONS.star;
-    star.title = active ? 'Remove from favorites' : 'Add to favorites';
+    nameButton(star, active ? 'Remove from favorites' : 'Add to favorites');
     star.classList.toggle('pane-btn-star-active', active);
   };
 
   const setZoomActive = (active: boolean): void => {
     zoom.innerHTML = active ? ICONS.collapse : ICONS.expand;
-    zoom.title = active ? 'Restore pane (Ctrl+B z)' : 'Zoom pane (Ctrl+B z)';
+    nameButton(zoom, active ? 'Restore pane (Ctrl+B z)' : 'Zoom pane (Ctrl+B z)');
   };
 
   return { el: header, setFavoriteActive, setZoomActive };

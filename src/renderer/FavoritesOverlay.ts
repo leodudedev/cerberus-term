@@ -2,6 +2,7 @@
 // row hands its path back to the caller (which cds the owning pane) and closes.
 
 import { loadFavorites, removeFavorite } from './favorites.js';
+import { iconButton, ICONS } from './icons.js';
 
 let isOpen = false;
 
@@ -54,11 +55,11 @@ export function openFavoritesOverlay(onSelect: (path: string) => void): void {
 
       // Hover-revealed remove control (kept out of the resting visual so the
       // list stays clean, but favorites remain removable without cd-ing back).
-      const remove = document.createElement('button');
-      remove.type = 'button';
-      remove.className = 'favorites-remove';
-      remove.textContent = '✕';
-      remove.title = 'Remove from favorites';
+      const remove = iconButton(
+        'pane-btn favorites-remove',
+        ICONS.close,
+        'Remove from favorites'
+      );
       remove.addEventListener('click', (e) => {
         e.stopPropagation();
         removeFavorite(path);

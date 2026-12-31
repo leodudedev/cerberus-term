@@ -1,7 +1,7 @@
 import { docKind, textLanguage, type DocEntry } from '../core/docs-bridge.js';
 import { highlightCode, renderMarkdown, renderMermaid, slugify } from './markdown.js';
 import { currentTheme } from './themes.js';
-import { ICONS } from './icons.js';
+import { iconButton, ICONS, nameButton } from './icons.js';
 
 // The document viewer opened from the pane header's document dropdown. Two
 // modes, switchable from its own toolbar: over the pane (keeps the other
@@ -85,15 +85,6 @@ function remoteImagesTitle(on: boolean): string {
   return on ? 'Web images on — click to stop fetching them' : 'Load images from the web';
 }
 
-function button(className: string, icon: string, title: string): HTMLButtonElement {
-  const b = document.createElement('button');
-  b.type = 'button';
-  b.className = className;
-  b.innerHTML = icon;
-  b.title = title;
-  return b;
-}
-
 export function openMarkdownViewer(opts: ViewerOptions): ViewerHandle {
   const { paneId, host, root, onClose, onFullscreenChange, onRemoteImagesChange } = opts;
 
@@ -112,21 +103,21 @@ export function openMarkdownViewer(opts: ViewerOptions): ViewerHandle {
   const bar = document.createElement('div');
   bar.className = 'md-bar';
 
-  const back = button('md-btn', ICONS.back, 'Back');
+  const back = iconButton('md-btn', ICONS.back, 'Back');
   back.disabled = true;
   const title = document.createElement('span');
   title.className = 'md-title';
   const spacer = document.createElement('span');
   spacer.className = 'md-spacer';
-  const findBtn = button('md-btn', ICONS.find, 'Find in document (Cmd+F)');
-  const remoteBtn = button('md-btn', ICONS.globe, remoteImagesTitle(remoteImages));
+  const findBtn = iconButton('md-btn', ICONS.find, 'Find in document (Cmd+F)');
+  const remoteBtn = iconButton('md-btn', ICONS.globe, remoteImagesTitle(remoteImages));
   remoteBtn.classList.toggle('md-btn-on', remoteImages);
-  const expand = button(
+  const expand = iconButton(
     'md-btn',
     fullscreen ? ICONS.collapse : ICONS.expand,
     'Toggle full window'
   );
-  const closeBtn = button('md-btn md-close', ICONS.close, 'Close (Esc)');
+  const closeBtn = iconButton('md-btn md-close', ICONS.close, 'Close (Esc)');
 
   bar.append(back, title, spacer, remoteBtn, findBtn, expand, closeBtn);
 
@@ -152,9 +143,9 @@ export function openMarkdownViewer(opts: ViewerOptions): ViewerHandle {
   findInput.spellcheck = false;
   const findCount = document.createElement('span');
   findCount.className = 'search-count';
-  const findPrev = button('search-nav', '‹', 'Previous (Shift+Enter)');
-  const findNext = button('search-nav', '›', 'Next (Enter)');
-  const findClose = button('search-nav', '✕', 'Close (Esc)');
+  const findPrev = iconButton('search-nav', ICONS.chevronUp, 'Previous (Shift+Enter)');
+  const findNext = iconButton('search-nav', ICONS.chevronDown, 'Next (Enter)');
+  const findClose = iconButton('search-nav', ICONS.close, 'Close (Esc)');
   findBar.append(findInput, findCount, findPrev, findNext, findClose);
 
   let ranges: Range[] = [];
@@ -488,7 +479,7 @@ export function openMarkdownViewer(opts: ViewerOptions): ViewerHandle {
   remoteBtn.addEventListener('click', () => {
     remoteImages = !remoteImages;
     remoteBtn.classList.toggle('md-btn-on', remoteImages);
-    remoteBtn.title = remoteImagesTitle(remoteImages);
+    nameButton(remoteBtn, remoteImagesTitle(remoteImages));
     if (remoteImages) void loadRemoteImages();
     else dropRemoteImages();
     onRemoteImagesChange?.(remoteImages);

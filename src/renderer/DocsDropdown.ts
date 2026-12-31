@@ -1,4 +1,5 @@
 import type { DocEntry } from '../core/docs-bridge.js';
+import { iconButton, ICONS } from './icons.js';
 
 // The document button's dropdown: every markdown file in the project the pane sits in.
 // Anchored inside the pane element (like the find bar) rather than centred on
@@ -40,11 +41,7 @@ export function openDocsDropdown(opts: DocsDropdownOptions): void {
   rootLabel.className = 'docs-root';
   rootLabel.textContent = root.split('/').pop() || root;
   rootLabel.title = root;
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'search-nav';
-  closeBtn.textContent = '✕';
-  closeBtn.title = 'Close (Esc)';
+  const closeBtn = iconButton('search-nav', ICONS.close, 'Close (Esc)');
   header.append(rootLabel, closeBtn);
 
   const filter = document.createElement('input');

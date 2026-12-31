@@ -6,6 +6,7 @@
 // would change the pane height and force a pty resize on every open/close, which
 // makes a full-screen TUI redraw from scratch.
 
+import { iconButton, ICONS } from './icons.js';
 import type { PaneSearch } from './Terminal.js';
 
 const openBars = new WeakMap<HTMLElement, () => void>();
@@ -47,12 +48,8 @@ export function openSearchOverlay(host: HTMLElement, search: PaneSearch): void {
   const caseBtn = toggle('Aa', 'Match case');
   const regexBtn = toggle('.*', 'Regular expression');
 
-  const nav = (label: string, title: string, dir: 'next' | 'prev'): HTMLButtonElement => {
-    const b = document.createElement('button');
-    b.type = 'button';
-    b.className = 'search-nav';
-    b.textContent = label;
-    b.title = title;
+  const nav = (icon: string, name: string, dir: 'next' | 'prev'): HTMLButtonElement => {
+    const b = iconButton('search-nav', icon, name);
     b.addEventListener('click', () => {
       run(dir);
       input.focus();
@@ -60,11 +57,7 @@ export function openSearchOverlay(host: HTMLElement, search: PaneSearch): void {
     return b;
   };
 
-  const closeBtn = document.createElement('button');
-  closeBtn.type = 'button';
-  closeBtn.className = 'search-nav';
-  closeBtn.textContent = '✕';
-  closeBtn.title = 'Close (Esc)';
+  const closeBtn = iconButton('search-nav', ICONS.close, 'Close (Esc)');
 
   // `restart` re-runs the search from the top instead of stepping: what an edit
   // to the query or a flag change means, as opposed to pressing Enter.
@@ -126,8 +119,8 @@ export function openSearchOverlay(host: HTMLElement, search: PaneSearch): void {
     count,
     caseBtn,
     regexBtn,
-    nav('‹', 'Previous (Shift+Enter)', 'prev'),
-    nav('›', 'Next (Enter)', 'next'),
+    nav(ICONS.chevronUp, 'Previous (Shift+Enter)', 'prev'),
+    nav(ICONS.chevronDown, 'Next (Enter)', 'next'),
     closeBtn
   );
   host.append(bar);
