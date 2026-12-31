@@ -294,7 +294,9 @@ body {
   width: 176px;
   min-width: 108px;
   height: 36px;
-  padding: 0 8px 0 14px;
+  /* The top 3px are where the active and waiting bars go: the content is centred
+     in what's left. Kept free on every tab, or the name would jump on selection. */
+  padding: 3px 8px 0 14px;
   background: var(--pane);
   color: var(--muted);
   white-space: nowrap;
@@ -404,14 +406,14 @@ body {
   font: 500 13px/1 var(--font-ui);
 }
 .tab-new {
-  margin: 5px 4px 0 6px;
+  margin: 6px 4px 0 6px;
 }
 .tabbar-actions {
   display: flex;
   align-items: center;
   gap: 2px;
   flex: none;
-  height: 36px;
+  height: 38px;
   margin-left: auto;
   padding: 0 8px 0 6px;
 }
