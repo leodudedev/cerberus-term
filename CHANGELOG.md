@@ -8,6 +8,31 @@ pre-1.0 minor bumps can still change behaviour.
 Installers for each version are on the
 [releases page](https://github.com/leodudedev/cerberus-term/releases).
 
+## [0.27.0] — 2027-01-01
+
+### Added
+
+- **Start an AI agent from the right-click menu.** Right-click a pane that's at
+  its prompt and pick `claude`, `codex` or one of your own aliases: it starts
+  right there, in that folder. Only the commands your machine has are listed,
+  and you choose which ones to look for in Settings → Terminal. A line you had
+  half typed is cleared first, so it never runs by accident. Not available on
+  Windows yet.
+
+### Changed
+
+- **The right-click menu stays out of the way in an AI session.** Clearing the
+  screen, switching folder and closing the pane made no sense there and were
+  easy to hit by mistake, so only the favorite toggle is left. The pane header
+  and the keyboard shortcuts still do the rest. An agent running over SSH or
+  inside tmux can't be recognised, and keeps the usual menu.
+
+### Fixed
+
+- **No more flicker while resizing on Retina and zoomed displays.** The fix in
+  0.26.1 only covered some screens: on the others the text still blinked as you
+  dragged the border between two panes.
+
 ## [0.26.1] — 2026-12-31
 
 ### Fixed
