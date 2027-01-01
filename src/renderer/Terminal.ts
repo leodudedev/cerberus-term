@@ -137,8 +137,20 @@ export function createTerminalPane(el: HTMLElement, init: PaneInit = {}): Termin
   let webgl: WebglAddon | null = null;
   // No GPU: don't try again on every resize, each attempt leaks an addon.
   let webglFailed = false;
+  // On Retina or zoomed displays the addon corrects the canvas by a pixel from
+  // its own ResizeObserver, which runs after ours and empties it again. Observers
+  // fire in creation order: this one is created after the addon, so it gets the
+  // last word before the paint.
+  let paintedSize = '';
+  const canvasSize = (): string => {
+    const canvas = el.querySelector<HTMLCanvasElement>('canvas:not(.xterm-link-layer)');
+    return canvas ? `${canvas.width}x${canvas.height}` : '';
+  };
+  let canvasObserver: ResizeObserver | null = null;
   const releaseWebgl = (): void => {
     if (!webgl) return;
+    canvasObserver?.disconnect();
+    canvasObserver = null;
     // Disposing alone leaves the context alive until GC: release it now.
     const canvases = [...el.querySelectorAll('canvas')];
     webgl.dispose();
@@ -158,6 +170,13 @@ export function createTerminalPane(el: HTMLElement, init: PaneInit = {}): Termin
       addon.onContextLoss(() => addon.dispose());
       term.loadAddon(addon);
       webgl = addon;
+      const canvas = el.querySelector('canvas:not(.xterm-link-layer)');
+      if (canvas) {
+        canvasObserver = new ResizeObserver(() => {
+          if (canvasSize() !== paintedSize) renderNow();
+        });
+        canvasObserver.observe(canvas, { box: 'device-pixel-content-box' });
+      }
     } catch {
       webglFailed = true; // GPU unavailable — stay on the default DOM renderer
     }
@@ -221,6 +240,7 @@ export function createTerminalPane(el: HTMLElement, init: PaneInit = {}): Termin
       ?._renderService;
     if (!service || service._isPaused) return;
     service._renderRows?.(0, term.rows - 1);
+    paintedSize = canvasSize();
   };
 
   // The text follows the drag live; the pty hears about it only once it settles,
