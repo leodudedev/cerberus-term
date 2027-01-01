@@ -10,7 +10,7 @@ import {
 } from 'electron';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { dirname, join } from 'node:path';
-import { registerBridge, killAllPtys, detachAllPtys, ptyShellPids } from './bridge-electron.js';
+import { registerBridge, killAllPtys, detachAllPtys, paneActivity, ptyShellPids } from './bridge-electron.js';
 import {
   snapshotPaneProcesses,
   stillRunning,
@@ -21,6 +21,8 @@ import {
 import { getSettings, saveSettings } from './settings.js';
 import type { StrayPolicy } from '../core/settings.js';
 import { registerConfigIpc } from './config-ipc.js';
+import type { PaneMenuContext } from '../core/ai-commands.js';
+import { availableAiCommands, refreshAiCommands } from './ai-commands.js';
 import { registerSettingsIpc } from './settings-ipc.js';
 import { registerMuteIpc } from './mute-ipc.js';
 import { registerDocsIpc } from './docs-ipc.js';
@@ -313,6 +315,14 @@ app.whenReady().then(() => {
   registerBridge(() => mainWindow);
   registerConfigIpc();
   registerSettingsIpc();
+  ipcMain.handle(
+    'pty:menu-context',
+    async (_e, paneId: string): Promise<PaneMenuContext> => ({
+      activity: await paneActivity(paneId),
+      commands: availableAiCommands()
+    })
+  );
+  void refreshAiCommands();
   registerMuteIpc(() => mainWindow);
   registerDocsIpc();
   initAttention(() => mainWindow);

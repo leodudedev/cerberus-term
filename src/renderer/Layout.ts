@@ -6,6 +6,7 @@ import { viewerFor } from './MarkdownViewer.js';
 import { openPaneContextMenu } from './PaneContextMenu.js';
 import { isFavorite } from './favorites.js';
 import { paneState } from './themes.js';
+import type { PaneMenuContext } from '../core/ai-commands.js';
 import type { PaneNode } from './pane-tree.js';
 
 interface LeafEntry {
@@ -407,13 +408,29 @@ export class Layout {
       // buttons, without going up to the header for them.
       body.addEventListener('contextmenu', (e) => {
         e.preventDefault();
-        openPaneContextMenu(e.clientX, e.clientY, {
+        void openMenuAt(e.clientX, e.clientY);
+      });
+      // What the menu offers depends on what's running, which only main can
+      // tell. If a second right-click lands meanwhile, only that one opens.
+      let menuRequest = 0;
+      const openMenuAt = async (x: number, y: number): Promise<void> => {
+        const request = ++menuRequest;
+        const ptyId = await pane.paneId;
+        const context = await window.cerberus
+          .menuContext(ptyId)
+          .catch((): PaneMenuContext => ({ activity: 'unknown', commands: [] }));
+        if (request !== menuRequest || !body.isConnected) return;
+        openPaneContextMenu(x, y, {
+          ...context,
           leafId: id,
           showFavorites: !follower,
           isFavorite: favorite,
-          clearScreen: () => pane.clearScreen()
+          clearScreen: () => pane.clearScreen(),
+          // Ctrl+U first: a half-typed line would otherwise run with the
+          // command glued to its end.
+          runCommand: (name) => window.cerberus.write(ptyId, `\x15${name}\r`)
         });
-      });
+      };
 
       el.append(header, body);
       pane.onFocus(() => {

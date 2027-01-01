@@ -1,5 +1,6 @@
 import { contextBridge, ipcRenderer, webUtils } from 'electron';
 import type { SpawnOptions, TerminalBridge } from '../core/terminal-bridge.js';
+import type { PaneMenuContext } from '../core/ai-commands.js';
 import type { ConfigBridge, ConfigTarget, SaveResult } from '../core/config-bridge.js';
 import type {
   SettingsBridge,
@@ -52,6 +53,8 @@ const bridge: TerminalBridge = {
   kill: (paneId) => ipcRenderer.send('pty:kill', paneId),
   onData: (paneId, cb) => subscribe(dataListeners, paneId, cb),
   onExit: (paneId, cb) => subscribe(exitListeners, paneId, cb),
+  menuContext: (paneId) =>
+    ipcRenderer.invoke('pty:menu-context', paneId) as Promise<PaneMenuContext>,
   cwd: (paneId) => ipcRenderer.invoke('pty:cwd', paneId) as Promise<string>,
   cwds: (paneIds) =>
     ipcRenderer.invoke('pty:cwds', paneIds) as Promise<Record<string, string>>,

@@ -31,6 +31,7 @@ export const ICONS = {
   ),
   more: icon('<path d="M4 9h.01M9 9h.01M14 9h.01" stroke-width="3"/>'),
   clear: icon('<path d="M6.5 14.5L2.5 10.5 10 3l5 5-6.5 6.5zM6.2 6.8l5 5M8.5 14.5H15.5"/>'),
+  run: icon('<path d="M2.5 3.5h13v11h-13zM5.5 7l2 2-2 2M9.5 11.5h3"/>'),
   plus: icon('<path d="M9 3.5v11M3.5 9h11"/>'),
   help: icon(
     '<circle cx="9" cy="9" r="7"/>' +

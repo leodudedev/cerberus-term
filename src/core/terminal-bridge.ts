@@ -1,3 +1,5 @@
+import type { PaneMenuContext } from './ai-commands.js';
+
 // Backend-agnostic contract between the frontend and whatever runs the pty.
 // Electron backs it with IPC -> node-pty; a future Tauri backs it with
 // invoke -> portable-pty. The renderer only ever sees this interface.
@@ -30,6 +32,8 @@ export interface TerminalBridge {
   onData(paneId: string, cb: (data: string) => void): () => void;
   /** Subscribe to pty exit. Returns an unsubscribe fn. */
   onExit(paneId: string, cb: (code: number) => void): () => void;
+  /** What a pane is running and which AI commands it could start, for its menu. */
+  menuContext(paneId: string): Promise<PaneMenuContext>;
   /** Live cwd of a pane's shell (for session-restore snapshots + titles). */
   cwd(paneId: string): Promise<string>;
   /**

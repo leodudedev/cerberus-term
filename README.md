@@ -291,6 +291,7 @@ permission prompt, and the Telegram push.
 | Jump to a favorite | the list button in the pane header (in `…` on a narrow pane), or right-click the pane | — |
 | Read the project's markdown | the document button in the pane header (in `…` on a narrow pane) | ↑ ↓ and Enter in the list, Esc to close |
 | Clear a pane's buffer | right-click the pane | — |
+| Start an AI agent (`claude`, `codex`, your aliases) | right-click a pane that's at its prompt | — |
 | Edit `.cerberus.json` | the config button in the pane header (in `…` on a narrow pane) | — |
 | Mute every Telegram push | ✈ at the right of the tab bar | — |
 | Copy / paste | — | `Cmd+C` / `Cmd+V` (`Ctrl+Shift+C` / `Ctrl+Shift+V`) |

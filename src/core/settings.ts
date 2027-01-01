@@ -1,4 +1,5 @@
 import { HOOK_TARGETS, type TargetId } from './hook-targets.js';
+import { parseAiCommands } from './ai-commands.js';
 
 // Global app settings, edited in-app and persisted to userData. Per-project
 // .cerberus.json still overrides the overlapping fields (chatId/minRisk/…) in
@@ -34,6 +35,9 @@ export interface DocsSettings {
 export interface Settings {
   telegram: TelegramSettings;
   defaultShell?: string; // pty shell when a pane doesn't specify one
+  // Commands a pane's right-click menu offers to start, when they exist. Absent
+  // means DEFAULT_AI_COMMANDS; an empty array means none.
+  aiCommands?: string[];
   skipCloseConfirm?: boolean; // when true, closing a pane/tab skips the confirm
   // What to do on quit with processes that survive their pane's pty — a
   // `nohup`ed build, a disowned dev server. 'ask' lists them and lets the
@@ -81,6 +85,7 @@ export function mergeSettings(parsed: Partial<Settings> | null | undefined): Set
   return {
     telegram: { ...DEFAULT_SETTINGS.telegram, ...(p.telegram ?? {}) },
     defaultShell: p.defaultShell ?? DEFAULT_SETTINGS.defaultShell,
+    aiCommands: p.aiCommands ? parseAiCommands(p.aiCommands) : undefined,
     skipCloseConfirm: p.skipCloseConfirm ?? DEFAULT_SETTINGS.skipCloseConfirm,
     // An unknown string here would silently disable the guard, so anything
     // that isn't one of the three policies falls back to asking.

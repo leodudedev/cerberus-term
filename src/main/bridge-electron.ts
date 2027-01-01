@@ -13,6 +13,7 @@ import { extractOsc7Cwd } from '../core/osc7.js';
 import { parseLsofCwds } from '../core/lsof.js';
 import { consoleProcessNames, consoleShellOnly } from './win-console.js';
 import { tpgidFromProcStat, tpgidFromPs } from '../core/foreground.js';
+import { isAiCommand, paneActivityFromPs, type PaneActivity } from '../core/ai-commands.js';
 import type { SpawnOptions } from '../core/terminal-bridge.js';
 
 // Electron-side backing of TerminalBridge: owns every pty, bridges IPC.
@@ -43,7 +44,7 @@ const ptys = new Map<string, PaneProc>();
 const BUFFER_MAX = 256 * 1024;
 const CAPTURE_MAX = 16 * 1024;
 
-function defaultShell(): string {
+export function defaultShell(): string {
   const configured = getSettings().defaultShell?.trim();
   if (configured) return configured;
   if (process.platform === 'win32') return 'powershell.exe';
@@ -121,7 +122,7 @@ const HOST_TERMINAL_ENV = new Set([
 ]);
 
 // node-pty wants a fully-defined string env; drop undefined values.
-function cleanEnv(extra?: Record<string, string>): Record<string, string> {
+export function cleanEnv(extra?: Record<string, string>): Record<string, string> {
   const out: Record<string, string> = {};
   for (const [k, v] of Object.entries(process.env)) {
     if (v !== undefined && !PRIVATE_ENV.has(k) && !HOST_TERMINAL_ENV.has(k)) out[k] = v;
@@ -285,6 +286,31 @@ export async function paneShellInForeground(paneId: string): Promise<boolean | n
     return tpgid === null ? null : tpgid === shellPid;
   } catch {
     return null;
+  }
+}
+
+// What the pane is running, for its right-click menu. 'unknown' when it can't be
+// told, and the menu then leaves nothing out.
+export async function paneActivity(paneId: string): Promise<PaneActivity> {
+  const entry = ptys.get(paneId);
+  if (!entry) return 'unknown';
+  try {
+    const shellPid = entry.proc.pid;
+    if (process.platform === 'win32') {
+      if ((await consoleProcessNames(shellPid)).some(isAiCommand)) return 'ai';
+      const shellOnly = await consoleShellOnly(shellPid);
+      return shellOnly === null ? 'unknown' : shellOnly ? 'shell' : 'other';
+    }
+    return await new Promise<PaneActivity>((resolve) => {
+      execFile(
+        'ps',
+        ['-Ao', 'pid=,pgid=,tpgid=,command='],
+        { timeout: 1000, maxBuffer: 16 * 1024 * 1024 },
+        (err, out) => resolve(err ? 'unknown' : paneActivityFromPs(out, shellPid))
+      );
+    });
+  } catch {
+    return 'unknown';
   }
 }
 

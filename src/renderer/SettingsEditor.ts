@@ -1,3 +1,4 @@
+import { DEFAULT_AI_COMMANDS, parseAiCommands } from '../core/ai-commands.js';
 import type { HookTargetStatus, Settings, StrayPolicy } from '../core/settings.js';
 import { DEFAULT_DOC_GLOBS } from '../core/docs-bridge.js';
 import { iconEl, ICONS } from './icons.js';
@@ -177,6 +178,8 @@ export async function openSettingsEditor(): Promise<void> {
 
   const shell = textInput(s.defaultShell ?? '');
   shell.placeholder = '$SHELL';
+  // Filled in rather than left as a placeholder: clearing it is how to have none.
+  const aiCommands = textInput((s.aiCommands ?? DEFAULT_AI_COMMANDS).join(', '));
   const skipConfirm = switchInput(s.skipCloseConfirm ?? false, 'Skip confirm on close');
 
   // What happens on quit to whatever outlived a pane's pty — a nohup'ed build,
@@ -250,6 +253,11 @@ export async function openSettingsEditor(): Promise<void> {
         name: 'Terminal',
         content: [
           row('Default shell', shell),
+          row(
+            'AI commands',
+            aiCommands,
+            "Comma-separated command or alias names for a pane's right-click menu. Missing ones aren't shown."
+          ),
           row('Leftover processes on quit', strays.el),
           switchRow('Skip confirm on close', skipConfirm)
         ]
@@ -291,6 +299,7 @@ export async function openSettingsEditor(): Promise<void> {
 
   saveBtn.addEventListener('click', async () => {
     error.set('');
+    const commandNames = parseAiCommands(aiCommands.value.split(/[,\n]/));
     const next: Settings = {
       telegram: {
         token: token.value.trim() || undefined,
@@ -299,6 +308,9 @@ export async function openSettingsEditor(): Promise<void> {
         lang: lang.input.value === 'it' ? 'it' : 'en'
       },
       defaultShell: shell.value.trim() || undefined,
+      // The untouched default stays unsaved, so a later version can extend it.
+      aiCommands:
+        commandNames.join() === DEFAULT_AI_COMMANDS.join() ? undefined : commandNames,
       skipCloseConfirm: skipConfirm.checked,
       strayProcesses: strays.input.value as StrayPolicy,
       docs: {

@@ -2,6 +2,7 @@ import { ipcMain } from 'electron';
 import { getSettings, saveSettings, applySettingsToEnv } from './settings.js';
 import { hooksStatus, installAgentHooks, uninstallAgentHooks } from './cerberus/hook-install.js';
 import { restartBot } from './cerberus/bot.js';
+import { refreshAiCommands } from './ai-commands.js';
 import { parseTargetIds } from '../core/settings.js';
 import type { Settings, SaveResult, HookTargetStatus } from '../core/settings.js';
 import { HOOK_TARGETS, type TargetId } from '../core/hook-targets.js';
@@ -42,6 +43,7 @@ export function registerSettingsIpc(): void {
       // Stamped with the platform: an answer is only meaningful on the one it
       // was given on. See isPreWindowsConsent.
       saveSettings({ ...s, hookTargets: chosen, hookTargetsPlatform: process.platform });
+      void refreshAiCommands(); // the list or the shell may have changed
       const before = telegramCreds();
       applySettingsToEnv();
       // New credentials take effect now rather than on the next launch. Only on

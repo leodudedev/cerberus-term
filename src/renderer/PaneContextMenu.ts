@@ -4,6 +4,7 @@
 // header buttons use, so Workspace.handlePaneCmd stays the one place that runs
 // them.
 
+import type { PaneMenuContext } from '../core/ai-commands.js';
 import { ICONS } from './icons.js';
 import { emitPaneCmd, moreMenuGroups, type PaneCmd } from './pane-menu.js';
 import { IS_MAC } from './shortcuts.js';
@@ -148,32 +149,42 @@ function openMenu(groups: MenuItem[][], { name, at, trigger }: MenuPlacement): v
   items[0]?.focus({ preventScroll: true });
 }
 
-export interface PaneContextMenuOptions {
+export interface PaneContextMenuOptions extends PaneMenuContext {
   leafId: string;
   // Follower/read-only panes have no live shell to cd, so the header hides
   // their star, and this menu their favorites.
   showFavorites: boolean;
   isFavorite: boolean;
   clearScreen(): void;
+  runCommand(name: string): void;
 }
 
 export function openPaneContextMenu(x: number, y: number, opts: PaneContextMenuOptions): void {
-  const { leafId, showFavorites, isFavorite, clearScreen } = opts;
-  const favorites: MenuItem[] = [
-    {
-      label: isFavorite ? 'Remove from Favorites' : 'Add to Favorites',
-      icon: ICONS.star,
-      run: () => emitPaneCmd('toggle-favorite', leafId)
-    },
-    command('open-favorites', leafId)
-  ];
+  const { leafId, showFavorites, isFavorite, activity, commands } = opts;
+  const star: MenuItem = {
+    label: isFavorite ? 'Remove from Favorites' : 'Add to Favorites',
+    icon: ICONS.star,
+    run: () => emitPaneCmd('toggle-favorite', leafId)
+  };
+  const placement: MenuPlacement = { name: 'Pane', at: () => ({ x, y }) };
+  // An agent owns the screen and the keyboard: clearing it or sending it a `cd`
+  // makes no sense, and closing it is too easy to hit by mistake from here.
+  if (activity === 'ai' && showFavorites) {
+    openMenu([[star]], placement);
+    return;
+  }
+  // Only at the prompt: in vim or a build the name would be typed into it.
+  const starters = activity === 'shell' && showFavorites ? commands : [];
   openMenu(
     [
-      [{ label: 'Clear Terminal', icon: ICONS.clear, run: clearScreen }],
-      ...(showFavorites ? [favorites] : []),
+      ...(starters.length > 0
+        ? [starters.map((name) => ({ label: name, icon: ICONS.run, run: () => opts.runCommand(name) }))]
+        : []),
+      [{ label: 'Clear Terminal', icon: ICONS.clear, run: opts.clearScreen }],
+      ...(showFavorites ? [[star, command('open-favorites', leafId)]] : []),
       [command('kill', leafId)]
     ],
-    { name: 'Pane', at: () => ({ x, y }) }
+    placement
   );
 }
 
